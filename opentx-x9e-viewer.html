@@ -2382,8 +2382,26 @@
       else if (mtype === 3) modNode.subType = ISRM_SUBTYPES[subType] || 'ACCESS';
       else if (mtype === 4) modNode.subType = DSM2_SUBTYPES[rfProto & 0xF] || 'DSMX';
       else if (mtype === 6) {
-        const mp = ((rfProto & 0xF) + ((bytes[o + 4] & 0x07) << 4)) + 1;
-        modNode.subType = `${mp},${subType}`;
+        let mp = ((rfProto & 0xF) + ((bytes[o + 4] & 0x07) << 4)) + 1;
+        let ms = subType;
+        // OpenTX convertOtxProtocolToMulti() -> EdgeTX / Multi-module protocol numbering
+        if (mp === 3) { // MODULE_SUBTYPE_MULTI_FRSKY + 1
+          if (ms === 1) { mp = 3; ms = 0; }        // D8
+          else if (ms === 6) { mp = 3; ms = 1; }   // D8_CLONED
+          else if (ms === 3) { mp = 25; ms = 0; }  // V8
+          else {
+            mp = 15; // FrSkyX (D16)
+            if (ms === 2) ms = 1;       // D16_8CH
+            else if (ms === 0) ms = 0;  // D16
+            else if (ms === 4) ms = 2;  // D16_LBT
+            else if (ms === 5) ms = 3;  // D16_LBT_8CH
+            else ms = 4;                // D16_CLONED
+          }
+        } else {
+          if (mp >= 15) mp += 1;
+          if (mp >= 25) mp += 1;
+        }
+        modNode.subType = `${mp},${ms}`;
       } else if (mtype === 7 || mtype === 9) modNode.subType = R9M_SUBTYPES[subType] || 'EU';
       else if (mtype === 1) modNode.subType = 'NOTLM';
       modNode.channelsStart = channelsStart;
@@ -2391,6 +2409,18 @@
       modNode.failsafeMode = ETX_FAILSAFE_LUT[failsafeMode] || 'NOT_SET';
       if (mtype === 2 || mtype === 7 || mtype === 9) {
         modNode.mod = { pxx: { power: bytes[o + 4] & 0x03 } };
+      } else if (mtype === 6) {
+        modNode.mod = {
+          multi: {
+            disableTelemetry: (bytes[o + 4] >> 3) & 1,
+            disableMapping: (bytes[o + 4] >> 4) & 1,
+            autoBindMode: (bytes[o + 4] >> 6) & 1,
+            lowPowerMode: (bytes[o + 4] >> 7) & 1,
+            optionValue: dv.getInt8(o + 5),
+            receiverTelemetryOff: bytes[o + 6] & 1,
+            receiverHigherChannels: (bytes[o + 6] >> 1) & 1
+          }
+        };
       } else if (mtype === 1) {
         modNode.mod = {
           ppm: {
