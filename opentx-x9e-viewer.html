@@ -1462,8 +1462,8 @@
       for (let i = 0; i < prof.swLetters.length; i++) {
         const bitPos = i * 2;
         const pos = bitPos < 32 ? ((swWarnStateLo >>> bitPos) & 3) : ((swWarnStateHi >>> (bitPos - 32)) & 3);
-        if (pos > 0 && pos <= 3 && ((swWarnEnable >>> i) & 1) === 0) {
-          switchWarnings.push('S' + prof.swLetters[i] + POS_SYMS[pos - 1]);
+        if (pos <= 2 && ((swWarnEnable >>> i) & 1) === 0) {
+          switchWarnings.push('S' + prof.swLetters[i] + POS_SYMS[pos]);
         }
       }
     } else {
@@ -2293,8 +2293,8 @@
       for (let i = 0; i < maxSw; i++) {
         const bitPos = i * 2;
         const pos = bitPos < 32 ? ((swWarnStateLo >>> bitPos) & 3) : ((swWarnStateHi >>> (bitPos - 32)) & 3);
-        if (pos > 0 && pos <= 3 && ((swWarnEnable >>> i) & 1) === 0) {
-          swWarnObj['S' + srcProf.swLetters[i]] = { pos: ['up', 'mid', 'down'][pos - 1] };
+        if (pos <= 2 && ((swWarnEnable >>> i) & 1) === 0) {
+          swWarnObj['S' + srcProf.swLetters[i]] = { pos: ['up', 'mid', 'down'][pos] };
         }
       }
     } else {
