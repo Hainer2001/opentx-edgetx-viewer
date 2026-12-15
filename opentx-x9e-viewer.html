@@ -2308,8 +2308,8 @@
     }
     if (Object.keys(swWarnObj).length) root.switchWarning = swWarnObj;
 
-    root.thrTrimSw = f2 & 0x07;
-    root.potsWarnMode = ETX_POTS_WARN_MODES[(f2 >> 3) & 0x03] || 'WARN_OFF';
+    root.thrTrimSw = (f2 >> 3) & 0x07;
+    root.potsWarnMode = ETX_POTS_WARN_MODES[(f2 >> 6) & 0x03] || 'WARN_OFF';
     root.potsWarnEnabled = bytes[M_OFF.potsWarnEnabled];
     const potsPos = {};
     const potsLen = Math.min(srcProf.numPotsWarn, dstProf.numPotsWarn);
