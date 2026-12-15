@@ -1,0 +1,3490 @@
+<!DOCTYPE html>
+<!--
+  OpenTX 2.3 FrSky Taranis X9E Modell-Viewer
+  Copyright (C) Hainer2001
+  License: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenTX 2.3 Modell-Viewer &amp; EdgeTX-Konverter (FrSky X9E / RadioMaster TX16S)</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-light: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --green: #15803d;
+    --green-soft: #f0fdf4;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --red: #b91c1c;
+    --red-soft: #fef2f2;
+    --purple: #6d28d9;
+    --purple-soft: #f5f3ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; }
+
+  /* Topbar */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 18px; background: #0f172a; color: #f8fafc;
+    border-bottom: 1px solid #1e293b;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .topbar h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .file-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; background: #1e293b; color: #cbd5e1;
+    font-size: 12px; font-family: var(--mono); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-alt); border-color: #94a3b8; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+  .btn-dark { background: #1e293b; border-color: #334155; color: #f1f5f9; }
+  .btn-dark:hover:not(:disabled) { background: #334155; border-color: #475569; }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  .mode-switch {
+    display: inline-flex; border-radius: 7px; overflow: hidden;
+    border: 1px solid #334155; background: #1e293b;
+  }
+  .mode-switch button {
+    border: none; background: transparent; color: #cbd5e1; padding: 6px 10px;
+    font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.12s, color 0.12s;
+  }
+  .mode-switch button:hover { color: #fff; background: #334155; }
+  .mode-switch button.active { background: var(--accent); color: #fff; }
+  .mode-switch-light {
+    border-color: var(--border-strong); background: var(--surface-alt); margin-bottom: 14px;
+  }
+  .mode-switch-light button { color: var(--text-muted); padding: 7px 14px; font-size: 13px; }
+  .mode-switch-light button:hover { color: var(--text); background: #e2e8f0; }
+  .mode-switch-light button.active { background: var(--accent); color: #fff; }
+  .dropzone-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+  /* Layout */
+  .app-shell { display: flex; min-height: calc(100vh - 50px); }
+  .sidebar {
+    width: 280px; flex-shrink: 0; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    position: sticky; top: 50px; height: calc(100vh - 50px);
+  }
+  .sidebar-header { padding: 12px; border-bottom: 1px solid var(--border); }
+  .search-input {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 6px;
+    font-size: 13px; outline: none; background: var(--surface-alt);
+  }
+  .search-input:focus { border-color: var(--accent); background: #fff; }
+  .sidebar-meta { margin-top: 8px; font-size: 12px; color: var(--text-light); display: flex; justify-content: space-between; }
+  .model-list { flex: 1; overflow-y: auto; padding: 8px; }
+
+  .nav-item {
+    display: block; width: 100%; text-align: left; padding: 9px 10px; margin-bottom: 4px;
+    border-radius: 7px; border: 1px solid transparent; background: transparent;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+  }
+  .nav-item:hover { background: var(--surface-alt); border-color: var(--border); }
+  .nav-item.active { background: var(--accent-soft); border-color: var(--accent-border); }
+  .nav-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .nav-slot { font-family: var(--mono); font-size: 11px; color: var(--text-light); font-weight: 600; }
+  .nav-name { font-weight: 600; font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .nav-stats { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); }
+  .nav-divider { height: 1px; background: var(--border); margin: 8px 2px; }
+
+  /* Main content */
+  .main { flex: 1; min-width: 0; padding: 20px 24px 48px; }
+
+  /* Empty / Dropzone */
+  .dropzone-wrap { max-width: 640px; margin: 48px auto; }
+  .dropzone {
+    background: var(--surface); border: 2px dashed var(--border-strong); border-radius: 14px;
+    padding: 48px 32px; text-align: center; transition: border-color 0.15s, background 0.15s;
+    cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone-icon { font-size: 40px; margin-bottom: 12px; color: var(--accent); }
+  .dropzone h2 { margin: 0 0 8px; font-size: 19px; }
+  .dropzone p { margin: 0 0 18px; color: var(--text-muted); font-size: 14px; }
+  .dropzone-hint { margin-top: 16px; font-size: 12px; color: var(--text-light); }
+
+  .drag-overlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center;
+  }
+  .drag-overlay.visible { display: flex; }
+  .drag-overlay-box {
+    background: #fff; padding: 32px 48px; border-radius: 14px; border: 3px dashed var(--accent);
+    font-size: 18px; font-weight: 600; color: var(--accent);
+  }
+
+  /* Model header & tabs */
+  .model-header {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 20px; margin-bottom: 16px;
+  }
+  .model-header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .model-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .model-title h2 { margin: 0; font-size: 22px; font-weight: 700; }
+  .slot-pill {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    padding: 3px 8px; border-radius: 6px; background: #0f172a; color: #fff;
+  }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .summary-cell { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; }
+  .summary-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-light); font-weight: 600; }
+  .summary-value { font-size: 13.5px; font-weight: 600; margin-top: 2px; font-family: var(--mono); }
+
+  .section-tabs {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;
+    position: sticky; top: 50px; z-index: 20; background: var(--bg); padding: 8px 0;
+  }
+  .tab-pill {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text-muted); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .tab-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .tab-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab-count {
+    font-family: var(--mono); font-size: 11px; padding: 0 5px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.08);
+  }
+  .tab-pill.active .tab-count { background: rgba(255, 255, 255, 0.25); }
+
+  /* Cards & Tables */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 16px; overflow: hidden;
+  }
+  .card-header {
+    padding: 11px 16px; background: var(--surface-alt); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .card-header h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+  .card-body { padding: 14px 16px; }
+  .card-body.no-pad { padding: 0; overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 8px 10px; font-size: 11.5px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted);
+    background: var(--surface-alt); border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr.group-first td { border-top: 2px solid var(--border-strong); }
+  tr.group-first:first-child td { border-top: none; }
+  tr:hover td { background: #f8fafc; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .num { text-align: right; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .muted { color: var(--text-light); }
+
+  /* Badges */
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11.5px;
+    font-weight: 600; font-family: var(--mono); white-space: nowrap;
+    background: #f1f5f9; color: var(--text-muted); border: 1px solid var(--border);
+  }
+  .badge-blue { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+  .badge-green { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
+  .badge-amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+  .badge-red { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
+  .badge-purple { background: var(--purple-soft); color: var(--purple); border-color: #ddd6fe; }
+
+  /* Info grids */
+  .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .kv-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-alt); }
+  .kv-box h4 { margin: 0 0 8px; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+  .kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12.5px; }
+  .kv-row span:first-child { color: var(--text-muted); }
+  .kv-row span:last-child { font-weight: 600; font-family: var(--mono); text-align: right; }
+
+  /* Curves grid */
+  .curves-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .curve-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--surface-alt); }
+  .curve-card-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; font-size: 13px; }
+  .curve-svg { width: 100%; height: 150px; background: #fff; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  .curve-pts { margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--text-muted); word-break: break-word; }
+
+  .error-banner {
+    background: var(--red-soft); border: 1px solid #fecaca; color: var(--red);
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: 500;
+  }
+  .empty-note { padding: 18px; text-align: center; color: var(--text-light); font-size: 13px; }
+
+  /* Print-all container hidden on screen */
+  #printAllContainer { display: none; }
+
+  @media (max-width: 860px) {
+    .app-shell { flex-direction: column; }
+    .sidebar { width: 100%; position: static; height: auto; max-height: 280px; border-right: none; border-bottom: 1px solid var(--border); }
+    .section-tabs { position: static; }
+  }
+
+  @media print {
+    body { background: #fff; font-size: 11px; }
+    .topbar, .sidebar, .section-tabs, .no-print { display: none !important; }
+    .app-shell { display: block; }
+    .main { padding: 0; }
+    .card { break-inside: avoid; border: 1px solid #cbd5e1; box-shadow: none; margin-bottom: 10px; }
+    .model-header { border: 1px solid #94a3b8; margin-bottom: 10px; padding: 10px 12px; }
+    table { font-size: 10.5px; }
+    th, td { padding: 4px 6px; }
+    body.printing-all #mainView { display: none !important; }
+    body.printing-all #printAllContainer { display: block !important; }
+    .print-model-page { page-break-after: always; }
+    .print-model-page:last-child { page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Konverter</h1>
+    <span id="fileBadge" class="file-badge" style="display:none"></span>
+  </div>
+  <div class="topbar-actions">
+    <input type="file" id="fileInput" accept=".bin,.eepe" multiple style="display:none">
+    <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none">
+    <div class="mode-switch" role="group" aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
+      <button type="button" id="radioTopX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
+      <button type="button" id="radioTopTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
+    </div>
+    <div class="mode-switch" role="group" aria-label="Lademodus">
+      <button type="button" id="modeTopFile" class="active" data-load-mode="file">Einzelmodell</button>
+      <button type="button" id="modeTopFolder" data-load-mode="folder">Ordner</button>
+    </div>
+    <button class="btn btn-primary" id="btnLoad">Datei laden (.bin)</button>
+    <button class="btn btn-dark" id="btnPrintOne" disabled>Modell drucken / PDF</button>
+    <button class="btn btn-dark" id="btnPrintAll" disabled>Alle Modelle drucken</button>
+    <button class="btn btn-primary" id="btnExportYaml" disabled title="Aktuelles Modell als EdgeTX 2.12 YAML (modelXX.yml) exportieren">EdgeTX YAML (.yml)</button>
+    <button class="btn btn-dark" id="btnExportYamlAll" disabled title="Alle Modelle als EdgeTX-ZIP (MODELS/modelXX.yml) exportieren">Alle als EdgeTX (.zip)</button>
+    <button class="btn btn-dark" id="btnExportJson" disabled>JSON-Export</button>
+  </div>
+</header>
+
+<div id="dragOverlay" class="drag-overlay">
+  <div class="drag-overlay-box">OpenTX X9E Backup-Datei (.bin) hier ablegen</div>
+</div>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" style="display:none">
+    <div class="sidebar-header">
+      <input type="text" id="searchInput" class="search-input" placeholder="Modell suchen...">
+      <div class="sidebar-meta">
+        <span id="modelCountLabel">0 Modelle</span>
+        <span id="eepromVerLabel"></span>
+      </div>
+    </div>
+    <div class="model-list" id="modelList"></div>
+  </aside>
+
+  <main class="main">
+    <div id="errorBox" class="error-banner" style="display:none"></div>
+
+    <div id="emptyState" class="dropzone-wrap">
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-icon">&#128225;</div>
+        <h2 id="dropTitle">OpenTX 2.3 Backup, Einzelmodell oder Ordner laden</h2>
+        <p>Wähle Sender (<strong>FrSky X9E</strong> oder <strong>RadioMaster TX16S</strong>) sowie Datei- oder Ordner-Modus — oder ziehe Dateien/Ordner direkt hierher.</p>
+        <div class="dropzone-actions">
+          <div class="mode-switch mode-switch-light" role="group" aria-label="Sender-Auswahl">
+            <button type="button" id="radioDropX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
+            <button type="button" id="radioDropTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
+          </div>
+          <div class="mode-switch mode-switch-light" role="group" aria-label="Lademodus">
+            <button type="button" id="modeDropFile" class="active" data-load-mode="file">Einzelmodell / Datei</button>
+            <button type="button" id="modeDropFolder" data-load-mode="folder">Ganzer Ordner</button>
+          </div>
+          <button class="btn btn-primary" type="button" id="btnDropLoad">Datei auswählen</button>
+        </div>
+        <div class="dropzone-hint">
+          100% lokal im Browser — es werden keine Daten hochgeladen.<br>
+          <strong>FrSky X9E:</strong> EEPROM-Backup (32 KB), SD-Einzelmodell (<code>otx5</code>) oder 6614-Byte-Modell.<br>
+          <strong>RadioMaster TX16S:</strong> SD-Einzelmodell (<code>MODELS/modelXX.bin</code>, <code>otx8</code>/<code>otx7</code>, 9736 Bytes).<br>
+          <strong>EdgeTX-Export:</strong> Konvertiert in <strong>EdgeTX 2.12.6 YAML</strong> für den oben gewählten Ziel-Sender.
+        </div>
+      </div>
+    </div>
+
+    <div id="mainView" style="display:none"></div>
+    <div id="printAllContainer"></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // OpenTX 2.3 (EEPROM_VER 219) FrSky Taranis X9E (PCBX9E) Binary Parser
+  // Verified against opentx/opentx 2.3:
+  //   eeprom_rlc.h/cpp, datastructs.h (RadioData=960, ModelData=6614),
+  //   dataconstants.h, myeeprom.h, modules_constants.h, targets/taranis/board.h
+  // =========================================================================
+
+  const SW_LETTERS = 'ABCDEFGHIJKLMNOPQR'; // 18 switches SA..SR on X9E
+  const POS_SYMS = ['\u2191', '-', '\u2193']; // ↑, -, ↓
+
+  const STICK_NAMES_DE = ['Sei (Rud)', 'H\u00f6h (Ele)', 'Gas (Thr)', 'Que (Ail)'];
+  const STICK_SHORT = ['Rud', 'Ele', 'Thr', 'Ail'];
+  const POT_SLIDER_NAMES = ['S1', 'S2', 'S3', 'S4', 'LS', 'RS', 'LCS', 'RCS'];
+  const TRIM_NAMES = ['TrmR', 'TrmE', 'TrmT', 'TrmA'];
+  const TRIM_SW_NAMES = ['tRl', 'tRr', 'tEd', 'tEu', 'tTd', 'tTu', 'tAl', 'tAr'];
+
+  const LS_FUNCS = [
+    '---', 'a=x', 'a~x', 'a>x', 'a<x', 'Range', '|a|>x', '|a|<x',
+    'AND', 'OR', 'XOR', 'Edge', 'a=b', 'a>b', 'a<b', 'd>=x', '|d|>=x', 'Timer', 'Sticky'
+  ];
+
+  const SF_FUNCS = [
+    'Kanal \u00fcberschr.', 'Lehrer/Sch\u00fcler', 'Sofort-Trimm', 'Reset', 'Setze Timer',
+    'GVar \u00e4ndern', 'Lautst\u00e4rke', 'Failsafe setzen', 'Reichweitentest', 'Binden',
+    'Sag Ton', 'Sag Track', 'Sag Wert', 'Reserve4', 'Lua-Script', 'Reserve5',
+    'Hintergrundmusik', 'Musik Pause', 'Vario', 'Haptik', 'SD-Logs',
+    'Beleuchtung', 'Screenshot', 'Racing-Modus'
+  ];
+
+  const PLAY_SOUNDS = [
+    'Beep1','Beep2','Beep3','Warn1','Warn2','Cheep','Ratata','Tick',
+    'Siren','Ring','SciFi','Robot','Chirp','Tada','Crickt','AlmClk'
+  ];
+
+  const MODULE_TYPES = [
+    'Aus', 'PPM', 'XJT (PXX1)', 'ISRM (PXX2)', 'DSM2', 'Crossfire', 'Multi-Modul',
+    'R9M (PXX1)', 'R9M (PXX2)', 'R9M Lite (PXX1)', 'R9M Lite (PXX2)', 'Ghost',
+    'R9M Lite Pro', 'SBUS', 'XJT Lite (PXX2)', 'AFHDS3'
+  ];
+
+  const PXX1_SUBTYPES = ['D16', 'D8', 'LR12'];
+  const ISRM_SUBTYPES = ['ACCESS', 'ACCST D16', 'LR12', 'D8'];
+  const R9M_SUBTYPES = ['FCC', 'EU (LBT)', 'EU+', 'AU+'];
+  const DSM2_SUBTYPES = ['LP45', 'DSM2', 'DSMX'];
+  const FAILSAFE_MODES = ['Nicht gesetzt', 'Halten', 'Benutzerdef.', 'Kein Puls', 'Empf\u00e4nger'];
+
+  const MULTI_PROTOS = [
+    'FlySky','Hubsan','FrSkyD','HiSky','V2x2','DSM','Devo','YD717','KN','SymaX',
+    'SLT','CX10','CG023','Bayang','ESky','MT99xx','MJXq','Shenqi','FY326','Futaba',
+    'J6Pro','FQ777','Assan','Hontai','OpenLRS','AFHDS2A','Q2x2','WK2x01','Q303','GW008',
+    'DM002','Cabell','ESky150','H8_3D','Corona','CFlie','Hitec','Wfly','Bugs','BugsMini',
+    'Traxxas','NCC1701','E01X','V911S','GD00X','V761','KF606','Redpine','Potensic','ZSX',
+    'Height','Scanner','FrSkyRX','AFHDS2ARX','HoTT','FX816','BayangRX','Pelikan','Tiger','XK',
+    'XN297Dump','FrSkyX2','FrSkyR9','Propel','FrSkyL','Skyartec','ESky150V2','DSM_RX','JJRC345','Q90C',
+    'Kyosho','RadioLink','ELRS','Realacc','OMP','M-Link','Wfly2','E016Hv2','E010r5','LoLi',
+    'E129','Joysway','E016H','Config','IkeaAnsluta','WilliFM','Losi','MouldKg','Xerall','MT99xx2'
+  ];
+
+  const TELEM_PROTOCOLS = [
+    'FrSky S.Port', 'FrSky D', 'FrSky D (Kabel)', 'Crossfire', 'Spektrum',
+    'FlySky iBUS', 'Hitec', 'HoTT', 'M-Link', 'Multi-Modul', 'AFHDS3', 'Ghost'
+  ];
+
+  const TELEM_UNITS = [
+    '', 'V', 'A', 'mA', 'kts', 'm/s', 'f/s', 'km/h', 'mph', 'm', 'ft',
+    '\u00b0C', '\u00b0F', '%', 'mAh', 'W', 'mW', 'dB', 'RPM', 'g', '\u00b0', 'rad',
+    'ml', 'floz', 'ml/m', 'Hz', 'ms', 'us', 'km', 'dBm',
+    '', '', '', '', '', 'h', 'm', 's',
+    'Zellen', 'Datum/Zeit', 'GPS', 'Bitfeld', 'Text'
+  ];
+
+  const TELEM_FORMULAS = [
+    'Addieren', 'Durchschnitt', 'Minimum', 'Maximum', 'Multiplizieren',
+    'Summieren', 'Zelle', 'Verbrauch', 'Distanz'
+  ];
+
+  const CURVE_FUNCS = ['---', 'x>0', 'x<0', '|x|', 'f>0', 'f<0', '|f|'];
+
+  const TRAINER_MODES = [
+    'Lehrer/Buchse', 'Sch\u00fcler/Buchse', 'Lehrer/SBUS Modul', 'Lehrer/CPPM Modul',
+    'Lehrer/Seriell', 'Lehrer/Bluetooth', 'Sch\u00fcler/Bluetooth', 'Lehrer/Multi'
+  ];
+
+  const SWITCH_CONFIG_NAMES = ['Kein', 'Taster (2-Pos)', '2-Pos', '3-Pos'];
+  const POT_CONFIG_NAMES = ['Kein', 'Mit Raster', 'Stufenschalter', 'Ohne Raster'];
+  const SLIDER_CONFIG_NAMES = ['Kein', 'Mit Raster'];
+  const BEEP_MODES = { '-2': 'Stumm', '-1': 'Nur Alarme', '0': 'Ohne Tasten', '1': 'Alle' };
+  const BACKLIGHT_MODES = ['Aus', 'Tasten', 'Kn\u00fcppel', 'Beide', 'Ein'];
+
+  // --- Low-level helpers ---
+
+  function signExtend(val, bits) {
+    const shift = 32 - bits;
+    return (val << shift) >> shift;
+  }
+
+  function zchar2char(b) {
+    const s = b >= 128 ? b - 256 : b;
+    if (s === 0) return ' ';
+    if (s < 0) {
+      if (s > -27) return String.fromCharCode(97 - s - 1); // 'a'..'z'
+      const p = -s;
+      if (p < 27) return String.fromCharCode(65 + p - 1);
+      if (p < 37) return String.fromCharCode(48 + p - 27);
+      if (p <= 40) return '_-.,'[p - 37];
+      return ' ';
+    }
+    if (s < 27) return String.fromCharCode(65 + s - 1); // 'A'..'Z'
+    if (s < 37) return String.fromCharCode(48 + s - 27); // '0'..'9'
+    if (s <= 40) return '_-.,'[s - 37];
+    return ' ';
+  }
+
+  function readZChar(bytes, off, len) {
+    let out = '';
+    for (let i = 0; i < len; i++) out += zchar2char(bytes[off + i]);
+    return out.replace(/\s+$/, '');
+  }
+
+  function readCStr(bytes, off, len) {
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      const c = bytes[off + i];
+      if (c === 0) break;
+      out += String.fromCharCode(c);
+    }
+    return out.replace(/\s+$/, '');
+  }
+
+  function formatLargeGvar(val, suffix = '%') {
+    if (val >= 1024) return 'GV' + (1 + val - 1024);
+    if (val >= 1015) return '-GV' + (1024 - val);
+    if (val < -1024) return '-GV' + (-val - 1024);
+    if (val < -1015) return 'GV' + (val + 1025);
+    return val + suffix;
+  }
+
+  function formatSmallGvar(val, suffix = '%') {
+    if (val >= 119 && val <= 127) return '-GV' + (128 - val);
+    if (val >= -128 && val <= -120) return 'GV' + (val + 129);
+    return val + suffix;
+  }
+
+  function formatLimitVal(raw, isMax) {
+    if (raw >= 1015 || raw < -1015) return formatLargeGvar(raw, '');
+    const v = isMax ? (raw + 1000) : (raw - 1000);
+    return (v / 10).toFixed(1) + '%';
+  }
+
+  function formatLimitOffset(raw) {
+    if (raw >= 1015 || raw < -1015) return formatLargeGvar(raw, '');
+    return (raw / 10).toFixed(1) + '%';
+  }
+
+  function formatSwitch(v, telemNames, prof = PROFILES.x9e) {
+    if (!v) return '---';
+    const inv = v < 0;
+    const a = Math.abs(v);
+    const swEnd = prof.swLetters.length * 3;
+    const xpotEnd = swEnd + prof.numXpots * 6;
+    const trimEnd = xpotEnd + prof.numTrims * 2;
+    const lsEnd = trimEnd + 64;
+    const onIdx = lsEnd + 1;
+    const oneIdx = lsEnd + 2;
+    const fmEnd = oneIdx + 9;
+    const telemStreamIdx = fmEnd + 1;
+    const sensEnd = telemStreamIdx + 60;
+    const actIdx = sensEnd + 1;
+    let s;
+    if (a <= swEnd) {
+      s = 'S' + prof.swLetters[Math.floor((a - 1) / 3)] + POS_SYMS[(a - 1) % 3];
+    } else if (a <= xpotEnd) {
+      const p = a - swEnd - 1;
+      s = '6P' + (Math.floor(p / 6) + 1) + ((p % 6) + 1);
+    } else if (a <= trimEnd) {
+      const trimSw = ['tRl','tRr','tEd','tEu','tTd','tTu','tAl','tAr','t5d','t5u','t6d','t6u'];
+      s = trimSw[a - xpotEnd - 1] || ('Trm' + (a - xpotEnd));
+    } else if (a <= lsEnd) {
+      s = 'L' + String(a - trimEnd).padStart(2, '0');
+    } else if (a === onIdx) {
+      return inv ? 'AUS' : 'EIN';
+    } else if (a === oneIdx) {
+      s = 'ONE';
+    } else if (a <= fmEnd) {
+      s = 'FM' + (a - oneIdx - 1);
+    } else if (a === telemStreamIdx) {
+      s = 'TELEM';
+    } else if (a <= sensEnd) {
+      const idx = a - telemStreamIdx - 1;
+      s = (telemNames && telemNames[idx]) ? telemNames[idx] : ('Telem' + (idx + 1));
+    } else if (a === actIdx) {
+      s = 'ACT';
+    } else {
+      s = 'SW?' + a;
+    }
+    return (inv ? '!' : '') + s;
+  }
+
+  function formatSource(v, inputNames, telemNames, prof = PROFILES.x9e) {
+    if (!v) return '---';
+    if (v >= 1 && v <= 32) {
+      const n = inputNames && inputNames[v - 1];
+      return n ? `I${v}:${n}` : `I${v}`;
+    }
+    const luaEnd = 32 + prof.numLua;
+    if (v <= luaEnd) {
+      const p = v - 33;
+      return `LUA${Math.floor(p / 6) + 1}${String.fromCharCode(97 + (p % 6))}`;
+    }
+    const stickEnd = luaEnd + 4;
+    if (v <= stickEnd) return STICK_SHORT[v - luaEnd - 1];
+    const potEnd = stickEnd + prof.potSliderNames.length;
+    if (v <= potEnd) return prof.potSliderNames[v - stickEnd - 1];
+    const mouseEnd = potEnd + (prof.hasMouse ? 2 : 0);
+    if (prof.hasMouse && v <= mouseEnd) return ['JSx', 'JSy'][v - potEnd - 1];
+    const maxIdx = mouseEnd + 1;
+    if (v === maxIdx) return 'MAX';
+    const cycEnd = maxIdx + 3;
+    if (v <= cycEnd) return 'CYC' + (v - maxIdx);
+    const trimEnd = cycEnd + prof.numTrims;
+    if (v <= trimEnd) return prof.trimNames[v - cycEnd - 1];
+    const swEnd = trimEnd + prof.swLetters.length;
+    if (v <= swEnd) return 'S' + prof.swLetters[v - trimEnd - 1];
+    const lsEnd = swEnd + 64;
+    if (v <= lsEnd) return 'L' + String(v - swEnd).padStart(2, '0');
+    const trEnd = lsEnd + 16;
+    if (v <= trEnd) return 'TR' + (v - lsEnd);
+    const chEnd = trEnd + 32;
+    if (v <= chEnd) return 'CH' + (v - trEnd);
+    const gvEnd = chEnd + 9;
+    if (v <= gvEnd) return 'GV' + (v - chEnd);
+    if (v === gvEnd + 1) return 'TxBt';
+    if (v === gvEnd + 2) return 'Uhr';
+    const tmrStart = gvEnd + 8;
+    if (v >= tmrStart && v <= tmrStart + 2) return 'TMR' + (v - tmrStart + 1);
+    const telemStart = tmrStart + 3;
+    if (v >= telemStart && v < telemStart + 180) {
+      const p = v - telemStart;
+      const idx = Math.floor(p / 3);
+      const sub = ['', '-', '+'][p % 3];
+      const tn = (telemNames && telemNames[idx]) ? telemNames[idx] : ('T' + (idx + 1));
+      return tn + sub;
+    }
+    return 'SRC?' + v;
+  }
+
+  function formatCurveRef(type, val, curveNames) {
+    if (type === 0) {
+      if (val === 0) return '---';
+      return 'Diff ' + formatSmallGvar(val, '%');
+    }
+    if (type === 1) {
+      if (val === 0) return '---';
+      return 'Expo ' + formatSmallGvar(val, '%');
+    }
+    if (type === 2) {
+      return CURVE_FUNCS[val] || ('Func ' + val);
+    }
+    if (type === 3) {
+      if (val === 0) return '---';
+      const inv = val < 0;
+      const idx = Math.abs(val) - 1;
+      const cname = curveNames && curveNames[idx] ? `:${curveNames[idx]}` : '';
+      return (inv ? '!' : '') + `CV${idx + 1}${cname}`;
+    }
+    return `T${type}:${val}`;
+  }
+
+  function formatFlightModesMask(mask) {
+    // Bit i = 1 means EXCLUDED from flight mode i! 0 means active in all modes.
+    if (mask === 0) return 'Alle';
+    const active = [];
+    for (let i = 0; i < 9; i++) {
+      if (((mask >> i) & 1) === 0) active.push('FM' + i);
+    }
+    return active.length ? active.join(', ') : 'Keine';
+  }
+
+  function formatDuration(sec) {
+    const neg = sec < 0;
+    const a = Math.abs(sec);
+    const h = Math.floor(a / 3600);
+    const m = Math.floor((a % 3600) / 60);
+    const s = a % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return (neg ? '-' : '') + (h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`);
+  }
+
+  function formatTimerMode(mode, telemNames, prof = PROFILES.x9e) {
+    if (mode === 0) return 'AUS';
+    if (mode === 1) return 'EIN (Abs)';
+    if (mode === 2) return 'Gas (THs)';
+    if (mode === 3) return 'Gas% (TH%)';
+    if (mode === 4) return 'Gas-Start (THt)';
+    if (mode > 4) return formatSwitch(mode - 4, telemNames, prof);
+    return formatSwitch(mode, telemNames, prof);
+  }
+
+  function formatModule(mod) {
+    const typeName = MODULE_TYPES[mod.type] || `Typ ${mod.type}`;
+    if (mod.type === 0) return { typeName: 'Aus', detail: 'Deaktiviert', channels: '-' };
+    let sub = '';
+    if (mod.type === 2) sub = PXX1_SUBTYPES[mod.subType] || `Sub ${mod.subType}`;
+    else if (mod.type === 3) sub = ISRM_SUBTYPES[mod.subType] || `Sub ${mod.subType}`;
+    else if (mod.type === 4) sub = DSM2_SUBTYPES[mod.rfProtocol & 0xF] || '';
+    else if (mod.type === 6) {
+      const mp = (mod.rfProtocol & 0xF) + (mod.multiProtoExtra << 4);
+      sub = `${MULTI_PROTOS[mp] || ('Proto #' + mp)} (Sub ${mod.subType})`;
+    } else if (mod.type >= 7 && mod.type <= 12 && mod.type !== 11) {
+      sub = R9M_SUBTYPES[mod.subType] || `Sub ${mod.subType}`;
+    }
+    const chStart = mod.channelsStart + 1;
+    const chEnd = chStart + mod.channelsCount + 7;
+    return {
+      typeName: sub ? `${typeName} — ${sub}` : typeName,
+      detail: `CH${chStart}–CH${chEnd} (${mod.channelsCount + 8} Kan\u00e4le)`,
+      channels: `CH${chStart}–CH${chEnd}`,
+      failsafe: FAILSAFE_MODES[mod.failsafeMode] || `Mode ${mod.failsafeMode}`
+    };
+  }
+
+  // --- RLFS + RLE Decompression ---
+
+  function decompressRlc(raw) {
+    const out = [];
+    let pos = 0, zeroes = 0, bRlc = 0;
+    while (true) {
+      if (zeroes > 0) {
+        for (let i = 0; i < zeroes; i++) out.push(0);
+        zeroes = 0;
+      }
+      if (bRlc > 0) {
+        const take = Math.min(bRlc, raw.length - pos);
+        for (let i = 0; i < take; i++) out.push(raw[pos++]);
+        bRlc -= take;
+        if (bRlc > 0) break;
+      }
+      if (pos >= raw.length) break;
+      bRlc = raw[pos++];
+      if (bRlc & 0x80) {
+        zeroes = (bRlc >> 4) & 0x07;
+        bRlc = bRlc & 0x0F;
+      } else if (bRlc & 0x40) {
+        zeroes = bRlc & 0x3F;
+        bRlc = 0;
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function isOtxSingleModel(buf) {
+    // OpenTX SD card model files: "otx" + boardId ('5'=X9E RLE, '8'=TX16S/T16 raw, '7'=X10 raw), ver (219), 'M', uint16 size
+    return buf.length >= 10 &&
+      buf[0] === 0x6F && buf[1] === 0x74 && buf[2] === 0x78 && // "otx"
+      buf[5] === 0x4D; // 'M'
+  }
+
+  function parseOtxSingleModel(buf, slot) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const boardChar = String.fromCharCode(buf[3]);
+    const ver = buf[4];
+    if (ver !== 219) {
+      throw new Error(`Unerwartete OpenTX Modell-Version: ${ver} (erwartet: 219 f\u00fcr OpenTX 2.3).`);
+    }
+    const size = dv.getUint16(6, true);
+    const payload = buf.subarray(8, Math.min(buf.length, 8 + size));
+    // ColorLCD / TX16S (otx8, otx7): uncompressed raw 9736-byte ModelData
+    if (boardChar === '8' || boardChar === '7' || size === 9736) {
+      if (payload.length < 9736) {
+        throw new Error(`TX16S-Modelldatei ist zu kurz (${payload.length} Bytes, erwartet: 9736 Bytes).`);
+      }
+      return parseModelData(payload.subarray(0, 9736), slot, size, 'tx16s');
+    }
+    // Taranis X9E (otx5): RLE-compressed 6614-byte ModelData
+    const decomp = decompressRlc(payload);
+    if (decomp.length !== 6614) {
+      throw new Error(`Entpackte Modellgr\u00f6\u00dfe ist ${decomp.length} Bytes (erwartet: 6614 Bytes f\u00fcr FrSky X9E).`);
+    }
+    return parseModelData(decomp, slot, size, 'x9e');
+  }
+
+  function parseEeFs(buf) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const version = dv.getUint8(0);
+    const mySize = dv.getUint16(1, true);
+    const freeList = dv.getUint16(3, true);
+    const bs = dv.getUint8(5);
+    if (version !== 5 || mySize !== 256 || bs !== 64) {
+      throw new Error(`Kein g\u00fcltiger OpenTX EEPROM-Header (version=${version}, mySize=${mySize}, bs=${bs}). Erwartet: 32 KB FrSky X9E Backup (.bin).`);
+    }
+    const blocksOffset = mySize - bs;
+
+    function readFileRlc(fileId) {
+      const dirOff = 8 + fileId * 4;
+      const startBlk = dv.getUint16(dirOff, true);
+      const sizeTyp = dv.getUint16(dirOff + 2, true);
+      const size = sizeTyp & 0x0FFF;
+      const typ = (sizeTyp >> 12) & 0xF;
+      if (!startBlk || !size) return null;
+
+      const raw = new Uint8Array(size);
+      let rawPos = 0;
+      let blk = startBlk;
+      let guard = 0;
+      while (rawPos < size && blk !== 0 && guard++ < 1024) {
+        const off = blk * bs + blocksOffset;
+        if (off + bs > buf.length) break;
+        const nxt = dv.getUint16(off, true);
+        const take = Math.min(bs - 2, size - rawPos);
+        raw.set(buf.subarray(off + 2, off + 2 + take), rawPos);
+        rawPos += take;
+        blk = nxt;
+      }
+
+      return { typ, compressedSize: size, data: decompressRlc(raw) };
+    }
+
+    const radioFile = readFileRlc(0);
+    if (!radioFile) throw new Error('Keine RadioData (Datei 0) im EEPROM gefunden.');
+    const radio = parseRadioData(radioFile.data);
+
+    const models = [];
+    for (let slot = 1; slot <= 60; slot++) {
+      const f = readFileRlc(slot);
+      if (f && f.data.length === 6614) {
+        models.push(parseModelData(f.data, slot, f.compressedSize));
+      }
+    }
+    return { radio, models, eefs: { version, mySize, freeList, bs } };
+  }
+
+  // --- RadioData Parser (960 bytes, PCBX9E, EEPROM_VER 219) ---
+
+  function parseCustomFunctions(bytes, dv, startOff, inputNames, telemNames, prof = PROFILES.x9e) {
+    const list = [];
+    const stride = prof.cfnSize;
+    const nameLen = prof.cfnNameLen;
+    const activeOff = stride - 1;
+    for (let i = 0; i < 64; i++) {
+      const o = startOff + i * stride;
+      const w0 = dv.getUint16(o, true);
+      const swtch = signExtend(w0 & 0x1FF, 9);
+      const func = (w0 >> 9) & 0x7F;
+      if (swtch === 0) continue;
+      const val = dv.getInt16(o + 2, true);
+      const mode = bytes[o + 4];
+      const param = bytes[o + 5];
+      const playName = readCStr(bytes, o + 2, nameLen);
+      const active = bytes[o + activeOff];
+
+      const funcName = SF_FUNCS[func] || `Func #${func}`;
+      let detail = '';
+      if (func === 0) { // Override channel
+        detail = `CH${param + 1} = ${val}%`;
+      } else if (func === 1) { // Trainer
+        detail = param === 0 ? 'Sticks' : STICK_SHORT[param - 1] || `Param ${param}`;
+      } else if (func === 3) { // Reset
+        if (param <= 2) detail = `Timer ${param + 1}`;
+        else if (param === 3) detail = 'Flug';
+        else if (param === 4) detail = 'Telemetrie';
+        else {
+          const ti = param - 5;
+          detail = (telemNames && telemNames[ti]) || `Sensor ${ti + 1}`;
+        }
+      } else if (func === 4) { // Set timer
+        detail = `Timer ${param + 1} = ${formatDuration(val)}`;
+      } else if (func === 5) { // Adjust GVar
+        const gv = `GV${param + 1}`;
+        if (mode === 0) detail = `${gv} = ${val}`;
+        else if (mode === 1) detail = `${gv} = ${formatSource(val, inputNames, telemNames, prof)}`;
+        else if (mode === 2) detail = `${gv} = GV${val + 1}`;
+        else if (mode === 3) detail = `${gv} ${val >= 0 ? '+=' : '-='} ${Math.abs(val)}`;
+      } else if (func === 6 || func === 21) { // Volume / Backlight
+        detail = formatSource(val, inputNames, telemNames, prof);
+      } else if (func === 7) { // Set failsafe
+        detail = val === 0 ? 'Internes Modul' : 'Externes Modul';
+      } else if (func === 10) { // Play sound
+        detail = PLAY_SOUNDS[val] || `Ton #${val}`;
+      } else if (func === 11 || func === 14 || func === 16) { // Play track / script / bg music
+        detail = playName || '---';
+      } else if (func === 12) { // Play value
+        detail = formatSource(val, inputNames, telemNames, prof);
+      } else if (func === 19) { // Haptic
+        detail = `Muster ${val}`;
+      } else if (func === 20) { // SD Logs
+        detail = val > 0 ? `${(val / 10).toFixed(1)} s` : 'Aus';
+      } else {
+        detail = val ? String(val) : '---';
+      }
+
+      const isPlay = (func >= 10 && func <= 12) || func === 19;
+      let status;
+      if (isPlay) {
+        status = active === 255 ? '!1x' : (active === 0 ? '1x' : `${active}s`);
+      } else if (func < 10 || func === 21) {
+        status = active ? 'Aktiv' : 'Inaktiv';
+      } else {
+        status = 'Aktiv';
+      }
+
+      list.push({
+        index: i + 1,
+        swtch: formatSwitch(swtch, telemNames, prof),
+        func,
+        funcName,
+        detail,
+        status,
+        isEnabled: isPlay || active !== 0 || (func >= 10 && func !== 21)
+      });
+    }
+    return list;
+  }
+
+  function parseRadioData(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const version = bytes[0];
+    const variant = dv.getUint16(1, true);
+    if (version !== 219) {
+      throw new Error(`Unerwartete OpenTX EEPROM-Version: ${version} (erwartet: 219 f\u00fcr OpenTX 2.3).`);
+    }
+    const calib = [];
+    const analogLabels = [...STICK_NAMES_DE, ...POT_SLIDER_NAMES];
+    for (let i = 0; i < 12; i++) {
+      const o = 3 + i * 6;
+      calib.push({
+        name: analogLabels[i],
+        mid: dv.getInt16(o, true),
+        spanNeg: dv.getInt16(o + 2, true),
+        spanPos: dv.getInt16(o + 4, true)
+      });
+    }
+    const currModel = dv.getInt8(77); // 0-based
+    const contrast = bytes[78];
+    const vBatWarn = bytes[79]; // in 0.1V
+    const txVoltageCalibration = dv.getInt8(80);
+    const flagsBl = bytes[81];
+    const backlightMode = flagsBl & 0x07;
+    const flagsBeep = bytes[99];
+    const beepMode = signExtend((flagsBeep >> 3) & 0x03, 2);
+    const flagsStick = bytes[100];
+    const stickMode = (flagsStick & 0x03) + 1;
+    const timezone = signExtend((flagsStick >> 2) & 0x1F, 5);
+    const inactivityTimer = bytes[101];
+    const lightAutoOff = bytes[104];
+    const speakerVolume = dv.getInt8(110);
+    const vBatMin = dv.getInt8(111) + 90; // 0.1V
+    const vBatMax = dv.getInt8(112) + 120; // 0.1V
+    const backlightBright = bytes[113];
+    const globalTimer = dv.getUint32(114, true);
+    const ttsLanguage = readCStr(bytes, 121, 2);
+
+    const globalFunctions = parseCustomFunctions(bytes, dv, 128, null, null);
+
+    // Extra general fields at offset 128 + 704 = 832
+    const auxSliders = bytes[832];
+    const slidersConfigByte = (auxSliders >> 4) & 0x0F;
+    const potsConfigByte = bytes[833];
+    // switchUnlockStates: 835..842 (8 bytes), switchConfig: 843..850 (8 bytes)
+    const swCfgLo = dv.getUint32(843, true);
+    const swCfgHi = dv.getUint32(847, true);
+    const switchConfig = [];
+    for (let i = 0; i < 18; i++) {
+      const bitPos = i * 2;
+      const cfg = bitPos < 32 ? ((swCfgLo >>> bitPos) & 3) : ((swCfgHi >>> (bitPos - 32)) & 3);
+      const customName = readZChar(bytes, 851 + i * 3, 3);
+      switchConfig.push({
+        id: 'S' + SW_LETTERS[i],
+        type: SWITCH_CONFIG_NAMES[cfg] || String(cfg),
+        cfg,
+        customName
+      });
+    }
+    const anaNames = [];
+    for (let i = 0; i < 12; i++) {
+      anaNames.push(readZChar(bytes, 905 + i * 3, 3));
+    }
+    const potsConfig = [];
+    for (let i = 0; i < 4; i++) {
+      const cfg = (potsConfigByte >> (i * 2)) & 3;
+      potsConfig.push({ id: 'S' + (i + 1), type: POT_CONFIG_NAMES[cfg], customName: anaNames[4 + i] });
+    }
+    const slidersConfig = [];
+    for (let i = 0; i < 4; i++) {
+      const cfg = (slidersConfigByte >> i) & 1;
+      slidersConfig.push({ id: POT_SLIDER_NAMES[4 + i], type: SLIDER_CONFIG_NAMES[cfg], customName: anaNames[8 + i] });
+    }
+    const bluetoothName = readZChar(bytes, 942, 10);
+    const ownerRegistrationID = readCStr(bytes, 952, 8);
+
+    return {
+      version,
+      variant,
+      isX9E: variant === 0x8000,
+      currModelSlot: currModel + 1,
+      contrast,
+      vBatWarn: (vBatWarn / 10).toFixed(1) + ' V',
+      vBatMin: (vBatMin / 10).toFixed(1) + ' V',
+      vBatMax: (vBatMax / 10).toFixed(1) + ' V',
+      txVoltageCalibration: (txVoltageCalibration / 10).toFixed(1) + ' V',
+      backlightMode: BACKLIGHT_MODES[backlightMode] || String(backlightMode),
+      backlightBright,
+      lightAutoOff: lightAutoOff * 5,
+      beepMode: BEEP_MODES[String(beepMode)] || String(beepMode),
+      stickMode,
+      timezone,
+      inactivityTimer,
+      speakerVolume,
+      globalTimer: formatDuration(globalTimer),
+      ttsLanguage: ttsLanguage || 'en',
+      bluetoothName,
+      ownerRegistrationID,
+      calib,
+      globalFunctions,
+      switchConfig,
+      potsConfig,
+      slidersConfig
+    };
+  }
+
+  // --- Computed exact struct offset tables (verified against datastructs.h CHKSIZE) ---
+
+  function buildOffsets(spec, expectedTotal) {
+    const map = {};
+    let off = 0;
+    for (const [k, sz] of spec) {
+      map[k] = off;
+      off += sz;
+    }
+    if (off !== expectedTotal) {
+      throw new Error(`Interner Struct-Offset-Fehler: ${off} !== ${expectedTotal}`);
+    }
+    return map;
+  }
+
+  const M_OFF_X9E = buildOffsets([
+    ['header', 24],
+    ['timers', 3 * 16],
+    ['flags1', 2],
+    ['beepANACenter', 2],
+    ['mixData', 64 * 20],
+    ['limitData', 32 * 13],
+    ['expoData', 64 * 17],
+    ['curves', 32 * 4],
+    ['points', 512],
+    ['logicalSw', 64 * 9],
+    ['customFn', 64 * 11],
+    ['swashR', 8],
+    ['flightModeData', 9 * 40],
+    ['thrTraceSrc', 1],
+    ['switchWarningState', 8],
+    ['switchWarningEnable', 4],
+    ['gvars', 9 * 7],
+    ['varioData', 5],
+    ['rssiSource', 1],
+    ['voltsSource', 1],
+    ['altitudeSource', 1],
+    ['rssiAlarms', 2],
+    ['flags2', 1],
+    ['moduleData', 2 * 29],
+    ['failsafeChannels', 32 * 2],
+    ['trainerData', 5],
+    ['scriptsData', 7 * 24],
+    ['inputNames', 32 * 4],
+    ['potsWarnEnabled', 1],
+    ['potsWarnPosition', 8],
+    ['telemetrySensors', 60 * 14],
+    ['toplcdTimer', 1],
+    ['screensType', 1],
+    ['screens', 4 * 24],
+    ['view', 1],
+    ['modelRegistrationID', 8]
+  ], 6614);
+
+  const M_OFF_TX16S = buildOffsets([
+    ['header', 31],
+    ['timers', 3 * 16],
+    ['flags1', 2],
+    ['beepANACenter', 2],
+    ['mixData', 64 * 20],
+    ['limitData', 32 * 13],
+    ['expoData', 64 * 17],
+    ['curves', 32 * 4],
+    ['points', 512],
+    ['logicalSw', 64 * 9],
+    ['customFn', 64 * 9],
+    ['swashR', 8],
+    ['flightModeData', 9 * 44],
+    ['thrTraceSrc', 1],
+    ['switchWarningState', 4],
+    ['gvars', 9 * 7],
+    ['varioData', 5],
+    ['rssiSource', 1],
+    ['rssiAlarms', 2],
+    ['flags2', 1],
+    ['moduleData', 2 * 29],
+    ['failsafeChannels', 32 * 2],
+    ['trainerData', 5],
+    ['scriptsData', 9 * 24],
+    ['inputNames', 32 * 4],
+    ['potsWarnEnabled', 1],
+    ['potsWarnPosition', 9],
+    ['telemetrySensors', 60 * 14],
+    ['screenData', 5 * 610],
+    ['topbarData', 216],
+    ['view', 1],
+    ['modelRegistrationID', 8]
+  ], 9736);
+
+  const PROFILES = {
+    x9e: {
+      key: 'x9e',
+      label: 'FrSky X9E',
+      modelSize: 6614,
+      M_OFF: M_OFF_X9E,
+      headerNameLen: 12,
+      headerBitmapLen: 10,
+      cfnSize: 11,
+      cfnNameLen: 8,
+      fmSize: 40,
+      numTrims: 4,
+      numScripts: 7,
+      numPotsWarn: 8,
+      swLetters: 'ABCDEFGHIJKLMNOPQR',
+      numXpots: 4,
+      numLua: 42,
+      potSliderNames: ['S1', 'S2', 'S3', 'S4', 'LS', 'RS', 'LCS', 'RCS'],
+      etxPotSlider: ['P1', 'P2', 'P3', 'P4', 'SL1', 'SL2', 'SL3', 'SL4'],
+      hasMouse: false,
+      trimNames: ['TrmR', 'TrmE', 'TrmT', 'TrmA'],
+      hasSwWarnEnable: true,
+      hasTopbarVoltsAlt: true,
+      hasToplcdTimer: true,
+      hasMonoScreens: true
+    },
+    tx16s: {
+      key: 'tx16s',
+      label: 'RadioMaster TX16S',
+      modelSize: 9736,
+      M_OFF: M_OFF_TX16S,
+      headerNameLen: 15,
+      headerBitmapLen: 14,
+      cfnSize: 9,
+      cfnNameLen: 6,
+      fmSize: 44,
+      numTrims: 6,
+      numScripts: 9,
+      numPotsWarn: 9,
+      swLetters: 'ABCDEFGHIJ',
+      numXpots: 5,
+      numLua: 54,
+      potSliderNames: ['S1', '6POS', 'S2', 'EXT1', 'EXT2', 'LS', 'RS'],
+      etxPotSlider: ['P1', 'P2', 'P3', 'EXT1', 'EXT2', 'SL1', 'SL2'],
+      hasMouse: true,
+      trimNames: ['TrmR', 'TrmE', 'TrmT', 'TrmA', 'Trm5', 'Trm6'],
+      hasSwWarnEnable: false,
+      hasTopbarVoltsAlt: false,
+      hasToplcdTimer: false,
+      hasMonoScreens: false
+    }
+  };
+
+  // --- ModelData Parser (PCBX9E=6614 B / RADIO_TX16S=9736 B, EEPROM_VER 219) ---
+
+  function parseModelData(bytes, slot, compressedSize, profileKey = 'x9e') {
+    const prof = PROFILES[profileKey] || PROFILES.x9e;
+    const M_OFF = prof.M_OFF;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+    // Pre-read inputNames, curveNames, and telemetrySensor names for cross-references
+    const inputNames = [];
+    for (let i = 0; i < 32; i++) inputNames.push(readZChar(bytes, M_OFF.inputNames + i * 4, 4));
+
+    const curveNames = [];
+    for (let i = 0; i < 32; i++) curveNames.push(readZChar(bytes, M_OFF.curves + i * 4 + 1, 3));
+
+    const telemNames = [];
+    for (let i = 0; i < 60; i++) telemNames.push(readZChar(bytes, M_OFF.telemetrySensors + i * 14 + 3, 4));
+
+    // 1. ModelHeader
+    const name = readZChar(bytes, M_OFF.header, prof.headerNameLen);
+    const modelId = [bytes[M_OFF.header + prof.headerNameLen], bytes[M_OFF.header + prof.headerNameLen + 1]];
+    const bitmap = readCStr(bytes, M_OFF.header + prof.headerNameLen + 2, prof.headerBitmapLen);
+
+    // 2. Timers
+    const timers = [];
+    for (let i = 0; i < 3; i++) {
+      const o = M_OFF.timers + i * 16;
+      const w0 = dv.getUint32(o, true);
+      const w1 = dv.getUint32(o + 4, true);
+      const mode = signExtend(w0 & 0x1FF, 9);
+      const start = (w0 >>> 9) & 0x7FFFFF;
+      const value = signExtend(w1 & 0xFFFFFF, 24);
+      const countdownBeep = (w1 >>> 24) & 3;
+      const minuteBeep = (w1 >>> 26) & 1;
+      const persistent = (w1 >>> 27) & 3;
+      const tname = readZChar(bytes, o + 8, 8);
+      timers.push({
+        index: i + 1,
+        name: tname,
+        modeRaw: mode,
+        mode: formatTimerMode(mode, telemNames, prof),
+        start,
+        startStr: formatDuration(start),
+        valueStr: formatDuration(value),
+        countdownBeep: ['Lautlos', 'Piep', 'Stimme', 'Haptik'][countdownBeep],
+        minuteBeep: !!minuteBeep,
+        persistent: ['Aus', 'Flug', 'Manuell'][persistent] || String(persistent)
+      });
+    }
+
+    // 3. Flags
+    const f0 = bytes[M_OFF.flags1];
+    const f1 = bytes[M_OFF.flags1 + 1];
+    const telemetryProtocol = TELEM_PROTOCOLS[f0 & 7] || `Proto ${f0 & 7}`;
+    const thrTrim = !!((f0 >> 3) & 1);
+    const noGlobalFunctions = !!((f0 >> 4) & 1);
+    const displayTrims = ['Nie', 'Bei \u00c4nderung', 'Immer'][(f0 >> 5) & 3] || '';
+    const ignoreSensorIds = !!((f0 >> 7) & 1);
+    const trimInc = signExtend(f1 & 7, 3);
+    const disableThrottleWarning = !!((f1 >> 3) & 1);
+    const displayChecklist = !!((f1 >> 4) & 1);
+    const extendedLimits = !!((f1 >> 5) & 1);
+    const extendedTrims = !!((f1 >> 6) & 1);
+    const throttleReversed = !!((f1 >> 7) & 1);
+
+    // 4. LimitData (Outputs / Servos)
+    const limits = [];
+    const chanNames = [];
+    for (let i = 0; i < 32; i++) {
+      const o = M_OFF.limitData + i * 13;
+      const w0 = dv.getUint32(o, true);
+      const w1 = dv.getUint16(o + 4, true);
+      const minRaw = signExtend(w0 & 0x7FF, 11);
+      const maxRaw = signExtend((w0 >>> 11) & 0x7FF, 11);
+      const ppmCenter = signExtend((w0 >>> 22) & 0x3FF, 10);
+      const offsetRaw = signExtend(w1 & 0x7FF, 11);
+      const symetrical = !!((w1 >>> 11) & 1);
+      const revert = !!((w1 >>> 12) & 1);
+      const curve = dv.getInt8(o + 6);
+      const cname = readZChar(bytes, o + 7, 6);
+      chanNames.push(cname);
+
+      const fsVal = dv.getInt16(M_OFF.failsafeChannels + i * 2, true);
+      let failsafeStr = '---';
+      if (fsVal === 2000) failsafeStr = 'Halten';
+      else if (fsVal === 2001) failsafeStr = 'Kein Puls';
+      else if (fsVal !== 0) failsafeStr = (fsVal / 10).toFixed(1) + '%';
+
+      const isModified = !!(cname || minRaw !== 0 || maxRaw !== 0 || offsetRaw !== 0 ||
+        ppmCenter !== 0 || symetrical || revert || curve !== 0 || fsVal !== 0);
+
+      limits.push({
+        ch: i + 1,
+        name: cname,
+        min: formatLimitVal(minRaw, false),
+        max: formatLimitVal(maxRaw, true),
+        offset: formatLimitOffset(offsetRaw),
+        ppmCenter: 1500 + ppmCenter,
+        ppmCenterDelta: ppmCenter,
+        symetrical,
+        revert,
+        curve: curve ? ((curve < 0 ? '!' : '') + 'CV' + Math.abs(curve)) : '---',
+        failsafe: failsafeStr,
+        isModified
+      });
+    }
+
+    // 5. MixData
+    const mixes = [];
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.mixData + i * 20;
+      const w0 = dv.getUint16(o, true);
+      const w1 = dv.getUint16(o + 2, true);
+      const w2 = dv.getUint32(o + 4, true);
+      const srcRaw = w1 & 0x3FF;
+      if (!srcRaw) continue;
+      const weight = signExtend(w0 & 0x7FF, 11);
+      const destCh = ((w0 >>> 11) & 0x1F) + 1;
+      const carryTrim = !!((w1 >>> 10) & 1);
+      const mixWarn = (w1 >>> 11) & 3;
+      const mltpx = (w1 >>> 13) & 3;
+      const offset = signExtend(w2 & 0x3FFF, 14);
+      const swtch = signExtend((w2 >>> 14) & 0x1FF, 9);
+      const flightModes = (w2 >>> 23) & 0x1FF;
+      const curveType = bytes[o + 8];
+      const curveVal = dv.getInt8(o + 9);
+      const delayUp = bytes[o + 10];
+      const delayDown = bytes[o + 11];
+      const speedUp = bytes[o + 12];
+      const speedDown = bytes[o + 13];
+      const mname = readZChar(bytes, o + 14, 6);
+
+      mixes.push({
+        destCh,
+        chName: chanNames[destCh - 1],
+        mltpx: ['+=', '*=', ':='][mltpx] || '+=',
+        weight: formatLargeGvar(weight, '%'),
+        src: formatSource(srcRaw, inputNames, telemNames, prof),
+        offset: offset ? formatLargeGvar(offset, '%') : '---',
+        curve: formatCurveRef(curveType, curveVal, curveNames),
+        swtch: formatSwitch(swtch, telemNames, prof),
+        flightModes: formatFlightModesMask(flightModes),
+        carryTrim: !carryTrim,
+        mixWarn,
+        delayUp: delayUp ? (delayUp / 10).toFixed(1) + 's' : '',
+        delayDown: delayDown ? (delayDown / 10).toFixed(1) + 's' : '',
+        speedUp: speedUp ? (speedUp / 10).toFixed(1) + 's' : '',
+        speedDown: speedDown ? (speedDown / 10).toFixed(1) + 's' : '',
+        name: mname
+      });
+    }
+
+    // 6. ExpoData (Inputs)
+    const inputs = [];
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.expoData + i * 17;
+      const w0 = dv.getUint16(o, true);
+      const mode = w0 & 3;
+      if (!mode) continue;
+      const scale = (w0 >>> 2) & 0x3FFF;
+      const w1 = dv.getUint16(o + 2, true);
+      const srcRaw = w1 & 0x3FF;
+      const trimSource = signExtend((w1 >>> 10) & 0x3F, 6);
+      const w2 = dv.getUint32(o + 4, true);
+      const chn = (w2 & 0x1F) + 1;
+      const swtch = signExtend((w2 >>> 5) & 0x1FF, 9);
+      const flightModes = (w2 >>> 14) & 0x1FF;
+      const weight = signExtend((w2 >>> 23) & 0xFF, 8);
+      const ename = readZChar(bytes, o + 8, 6);
+      const offset = dv.getInt8(o + 14);
+      const curveType = bytes[o + 15];
+      const curveVal = dv.getInt8(o + 16);
+
+      let trimStr = 'Ein';
+      if (trimSource === 1) trimStr = 'Aus';
+      else if (trimSource < 0 && trimSource >= -4) trimStr = STICK_SHORT[-trimSource - 1];
+
+      inputs.push({
+        chn,
+        inputName: inputNames[chn - 1],
+        mode: ['', 'x<0', 'x>0', 'Beide'][mode],
+        src: formatSource(srcRaw, inputNames, telemNames, prof),
+        weight: formatSmallGvar(weight, '%'),
+        offset: offset ? formatSmallGvar(offset, '%') : '---',
+        curve: formatCurveRef(curveType, curveVal, curveNames),
+        swtch: formatSwitch(swtch, telemNames, prof),
+        flightModes: formatFlightModesMask(flightModes),
+        trim: trimStr,
+        scale,
+        name: ename
+      });
+    }
+
+    // 7. Curves + Points
+    const curves = [];
+    let ptOff = M_OFF.points;
+    const ptEnd = M_OFF.points + 512;
+    for (let i = 0; i < 32; i++) {
+      const o = M_OFF.curves + i * 4;
+      const b0 = bytes[o];
+      const type = b0 & 1;
+      const smooth = !!((b0 >> 1) & 1);
+      const ptsDelta = signExtend((b0 >> 2) & 0x3F, 6);
+      const nPts = ptsDelta + 5;
+      const cname = curveNames[i];
+
+      const ys = [];
+      for (let p = 0; p < nPts && ptOff < ptEnd; p++) ys.push(dv.getInt8(ptOff++));
+      const xs = [];
+      if (type === 1) {
+        xs.push(-100);
+        for (let p = 0; p < nPts - 2 && ptOff < ptEnd; p++) xs.push(dv.getInt8(ptOff++));
+        xs.push(100);
+      } else {
+        for (let p = 0; p < nPts; p++) xs.push(Math.round(-100 + (200 * p) / Math.max(1, nPts - 1)));
+      }
+
+      const isUsed = !!(cname || type === 1 || smooth || nPts !== 5 || ys.some(y => y !== 0));
+      if (isUsed) {
+        curves.push({
+          index: i + 1,
+          name: cname,
+          type: type === 1 ? 'Benutzerdef. (X/Y)' : 'Standard',
+          smooth,
+          nPts,
+          xs,
+          ys
+        });
+      }
+    }
+
+    // 8. Logical Switches
+    const logicalSwitches = [];
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.logicalSw + i * 9;
+      const func = bytes[o];
+      if (!func) continue;
+      const w = dv.getUint32(o + 1, true);
+      const v1 = signExtend(w & 0x3FF, 10);
+      const v3 = signExtend((w >>> 10) & 0x3FF, 10);
+      const andsw = signExtend((w >>> 20) & 0x1FF, 9);
+      const v2 = dv.getInt16(o + 5, true);
+      const delay = bytes[o + 7];
+      const duration = bytes[o + 8];
+      const funcName = LS_FUNCS[func] || `F${func}`;
+
+      let v1Str = '', v2Str = '';
+      if (func === 8 || func === 9 || func === 10 || func === 18) {
+        v1Str = formatSwitch(v1, telemNames, prof);
+        v2Str = formatSwitch(v2, telemNames, prof);
+      } else if (func === 11) {
+        v1Str = formatSwitch(v1, telemNames, prof);
+        const t1 = (v2 / 10).toFixed(1) + 's';
+        const t2 = v3 < 0 ? '<<' : (v3 === 0 ? '---' : ((v2 + v3) / 10).toFixed(1) + 's');
+        v2Str = `[${t1} : ${t2}]`;
+      } else if (func === 17) {
+        const fmtT = t => t <= 0 ? ((129 + t) / 10).toFixed(1) + 's' : `${t}s`;
+        v1Str = 'Ein: ' + fmtT(v1);
+        v2Str = 'Aus: ' + fmtT(v2);
+      } else if (func === 12 || func === 13 || func === 14) {
+        v1Str = formatSource(v1, inputNames, telemNames, prof);
+        v2Str = formatSource(v2, inputNames, telemNames, prof);
+      } else {
+        v1Str = formatSource(v1, inputNames, telemNames, prof);
+        v2Str = String(v2);
+      }
+
+      logicalSwitches.push({
+        id: 'L' + String(i + 1).padStart(2, '0'),
+        funcName,
+        v1: v1Str,
+        v2: v2Str,
+        andsw: formatSwitch(andsw, telemNames, prof),
+        delay: delay ? (delay / 10).toFixed(1) + 's' : '---',
+        duration: duration ? (duration / 10).toFixed(1) + 's' : '---'
+      });
+    }
+
+    // 9. Special Functions
+    const specialFunctions = parseCustomFunctions(bytes, dv, M_OFF.customFn, inputNames, telemNames, prof);
+
+    // 10. Flight Modes
+    const flightModes = [];
+    const fmTrimBytes = prof.numTrims * 2;
+    for (let i = 0; i < 9; i++) {
+      const o = M_OFF.flightModeData + i * prof.fmSize;
+      const trims = [];
+      for (let t = 0; t < prof.numTrims; t++) {
+        const tw = dv.getUint16(o + t * 2, true);
+        const val = signExtend(tw & 0x7FF, 11);
+        const mode = (tw >>> 11) & 0x1F;
+        if (mode === 0x1F) trims.push('Aus');
+        else if (mode === 0) trims.push(String(val));
+        else trims.push(`${(mode & 1) ? '+' : '='}FM${mode >> 1}${val ? ` (${val})` : ''}`);
+      }
+      const fmName = readZChar(bytes, o + fmTrimBytes, 10);
+      const sw = signExtend(dv.getUint16(o + fmTrimBytes + 10, true) & 0x1FF, 9);
+      const fadeIn = bytes[o + fmTrimBytes + 12];
+      const fadeOut = bytes[o + fmTrimBytes + 13];
+      const gvars = [];
+      let hasNonDefaultGvar = false;
+      for (let g = 0; g < 9; g++) {
+        const gv = dv.getInt16(o + fmTrimBytes + 14 + g * 2, true);
+        if (gv >= 1024 && gv <= 1033) {
+          gvars.push(`=FM${gv - 1025}`);
+        } else {
+          if (gv !== 0) hasNonDefaultGvar = true;
+          gvars.push(String(gv));
+        }
+      }
+      const isUsed = i === 0 || !!(fmName || sw !== 0 || fadeIn || fadeOut || hasNonDefaultGvar);
+      if (isUsed) {
+        flightModes.push({
+          index: i,
+          id: 'FM' + i,
+          name: fmName || (i === 0 ? 'Standard' : ''),
+          swtch: i === 0 ? 'Standard' : formatSwitch(sw, telemNames, prof),
+          trims,
+          fadeIn: (fadeIn / 10).toFixed(1) + 's',
+          fadeOut: (fadeOut / 10).toFixed(1) + 's',
+          gvars
+        });
+      }
+    }
+
+    // 11. GVar Definitions
+    const gvarDefs = [];
+    for (let i = 0; i < 9; i++) {
+      const o = M_OFF.gvars + i * 7;
+      const gname = readZChar(bytes, o, 3);
+      const w = dv.getUint32(o + 3, true);
+      const min = -1024 + (w & 0xFFF);
+      const max = 1024 - ((w >>> 12) & 0xFFF);
+      const popup = !!((w >>> 24) & 1);
+      const prec = (w >>> 25) & 1;
+      const unit = (w >>> 26) & 3;
+      const anyFmVal = flightModes.some(fm => fm.gvars[i] !== '0' && !fm.gvars[i].startsWith('=FM'));
+      if (gname || min !== -1024 || max !== 1024 || popup || prec || unit || anyFmVal) {
+        gvarDefs.push({
+          id: 'GV' + (i + 1),
+          name: gname,
+          min,
+          max,
+          unit: unit === 1 ? '%' : '',
+          prec: prec ? '0.0' : '0',
+          popup
+        });
+      }
+    }
+
+    // 12. Switch warnings
+    const switchWarnings = [];
+    if (prof.hasSwWarnEnable) {
+      const swWarnStateLo = dv.getUint32(M_OFF.switchWarningState, true);
+      const swWarnStateHi = dv.getUint32(M_OFF.switchWarningState + 4, true);
+      const swWarnEnable = dv.getUint32(M_OFF.switchWarningEnable, true);
+      for (let i = 0; i < prof.swLetters.length; i++) {
+        const bitPos = i * 2;
+        const pos = bitPos < 32 ? ((swWarnStateLo >>> bitPos) & 3) : ((swWarnStateHi >>> (bitPos - 32)) & 3);
+        if (pos > 0 && pos <= 3 && ((swWarnEnable >>> i) & 1) === 0) {
+          switchWarnings.push('S' + prof.swLetters[i] + POS_SYMS[pos - 1]);
+        }
+      }
+    } else {
+      // ColorLCD (TX16S): uint32 switchWarningState, 3 bits per switch (0=none, 1=up, 2=mid, 3=down)
+      const swWarn = dv.getUint32(M_OFF.switchWarningState, true);
+      for (let i = 0; i < prof.swLetters.length; i++) {
+        const pos = (swWarn >>> (i * 3)) & 7;
+        if (pos >= 1 && pos <= 3) {
+          switchWarnings.push('S' + prof.swLetters[i] + POS_SYMS[pos - 1]);
+        }
+      }
+    }
+
+    // 13. RSSI & Vario
+    const rssiDisabled = !!(bytes[M_OFF.rssiAlarms] & 1);
+    const rssiWarn = 45 + signExtend((bytes[M_OFF.rssiAlarms] >> 2) & 0x3F, 6);
+    const rssiCrit = 42 + signExtend((bytes[M_OFF.rssiAlarms + 1] >> 2) & 0x3F, 6);
+    const varioSrc = bytes[M_OFF.varioData] & 0x7F;
+    const varioSensor = varioSrc ? (telemNames[varioSrc - 1] || `Sensor ${varioSrc}`) : 'Aus';
+
+    // 14. Modules (Internal & External)
+    const modules = [];
+    for (let m = 0; m < 2; m++) {
+      const o = M_OFF.moduleData + m * 29;
+      const b0 = bytes[o];
+      const b3 = bytes[o + 3];
+      const modRaw = {
+        type: b0 & 0x0F,
+        rfProtocol: signExtend((b0 >> 4) & 0x0F, 4),
+        channelsStart: bytes[o + 1],
+        channelsCount: dv.getInt8(o + 2),
+        failsafeMode: b3 & 0x0F,
+        subType: (b3 >> 4) & 0x07,
+        multiProtoExtra: bytes[o + 4] & 0x07
+      };
+      const fmt = formatModule(modRaw);
+      modules.push({
+        label: m === 0 ? 'Internes Modul' : 'Externes Modul',
+        rxId: modelId[m],
+        ...modRaw,
+        ...fmt
+      });
+    }
+
+    // 15. Trainer
+    const trMode = bytes[M_OFF.trainerData] & 7;
+    const trainer = {
+      mode: TRAINER_MODES[trMode] || `Mode ${trMode}`,
+      channelsStart: bytes[M_OFF.trainerData + 1] + 1,
+      channelsCount: dv.getInt8(M_OFF.trainerData + 2) + 8
+    };
+
+    // 16. Telemetry Sensors (60 * 14)
+    const telemetrySensors = [];
+    for (let i = 0; i < 60; i++) {
+      const o = M_OFF.telemetrySensors + i * 14;
+      const label = telemNames[i];
+      if (!label) continue;
+      const id = dv.getUint16(o, true);
+      const instance = bytes[o + 2];
+      const subId = bytes[o + 7];
+      const b8 = bytes[o + 8];
+      const b9 = bytes[o + 9];
+      const type = b8 & 1; // 0=Custom, 1=Calculated
+      const unitIdx = (b8 >> 2) & 0x3F;
+      const prec = b9 & 3;
+      const autoOffset = !!((b9 >> 2) & 1);
+      const filter = !!((b9 >> 3) & 1);
+      const logs = !!((b9 >> 4) & 1);
+      const persistent = !!((b9 >> 5) & 1);
+
+      let detail = '';
+      if (type === 0) {
+        const ratio = dv.getUint16(o + 10, true);
+        const offset = dv.getInt16(o + 12, true);
+        detail = `ID 0x${id.toString(16).toUpperCase().padStart(4, '0')} (Inst ${instance & 0x1F}${subId ? '/' + subId : ''})`;
+        if (ratio) detail += `, Ratio ${(ratio / 10).toFixed(1)}`;
+        if (offset) detail += `, Offset ${offset}`;
+      } else {
+        const fname = TELEM_FORMULAS[instance] || `Formel #${instance}`;
+        if (instance === 6) { // Cell
+          const srcIdx = bytes[o + 10];
+          const cellIdx = bytes[o + 11];
+          const cellLabels = ['Niedrigste', '1', '2', '3', '4', '5', '6', '7', '8', 'H\u00f6chste', 'Delta'];
+          detail = `${fname}: ${(srcIdx && telemNames[srcIdx - 1]) || ('S' + srcIdx)} [${cellLabels[cellIdx] || cellIdx}]`;
+        } else if (instance === 7) { // Consumption
+          const srcIdx = bytes[o + 10];
+          detail = `${fname}: ${(srcIdx && telemNames[srcIdx - 1]) || ('S' + srcIdx)}`;
+        } else if (instance === 8) { // Dist
+          const gps = bytes[o + 10], alt = bytes[o + 11];
+          detail = `${fname}: GPS=${(gps && telemNames[gps - 1]) || gps}, Alt=${(alt && telemNames[alt - 1]) || alt}`;
+        } else {
+          const srcs = [];
+          for (let s = 0; s < 4; s++) {
+            const sv = dv.getInt8(o + 10 + s);
+            if (sv !== 0) {
+              const sn = telemNames[Math.abs(sv) - 1] || ('S' + Math.abs(sv));
+              srcs.push((sv < 0 ? '-' : '') + sn);
+            }
+          }
+          detail = `${fname}${srcs.length ? ': ' + srcs.join(', ') : ''}`;
+        }
+      }
+
+      telemetrySensors.push({
+        index: i + 1,
+        label,
+        type: type === 0 ? 'Sensor' : 'Berechnet',
+        unit: TELEM_UNITS[unitIdx] || '',
+        prec,
+        detail,
+        autoOffset,
+        filter,
+        logs,
+        persistent
+      });
+    }
+
+    // 17. Telemetry Screens (monochrome X9E only)
+    const telemetryScreens = [];
+    if (prof.hasMonoScreens) {
+      const screensType = bytes[M_OFF.screensType];
+      for (let s = 0; s < 4; s++) {
+        const stype = (screensType >> (s * 2)) & 3;
+        if (stype === 0) continue;
+        const o = M_OFF.screens + s * 24;
+        if (stype === 1) { // Values (4 lines * 3 uint16)
+          const lines = [];
+          for (let l = 0; l < 4; l++) {
+            const items = [];
+            for (let c = 0; c < 3; c++) {
+              const src = dv.getUint16(o + (l * 3 + c) * 2, true);
+              items.push(src ? formatSource(src, inputNames, telemNames, prof) : '---');
+            }
+            if (items.some(x => x !== '---')) lines.push(items.join('  |  '));
+          }
+          telemetryScreens.push({ index: s + 1, type: 'Werte', rows: lines });
+        } else if (stype === 2) { // Bars (4 * 6 bytes)
+          const bars = [];
+          for (let b = 0; b < 4; b++) {
+            const src = dv.getUint16(o + b * 6, true);
+            const bmin = dv.getInt16(o + b * 6 + 2, true);
+            const bmax = dv.getInt16(o + b * 6 + 4, true);
+            if (src) bars.push(`${formatSource(src, inputNames, telemNames, prof)} [${bmin} .. ${bmax}]`);
+          }
+          telemetryScreens.push({ index: s + 1, type: 'Balken', rows: bars });
+        } else if (stype === 3) { // Script
+          const scriptFile = readCStr(bytes, o, 6);
+          telemetryScreens.push({ index: s + 1, type: 'Lua-Script', rows: [scriptFile || '---'] });
+        }
+      }
+    }
+
+    // 18. Model Lua Scripts
+    const luaScripts = [];
+    for (let s = 0; s < prof.numScripts; s++) {
+      const o = M_OFF.scriptsData + s * 24;
+      const sfile = readCStr(bytes, o, 6);
+      const sname = readZChar(bytes, o + 6, 6);
+      if (sfile || sname) luaScripts.push({ index: s + 1, file: sfile, name: sname });
+    }
+
+    const model = {
+      slot,
+      profileKey: prof.key,
+      radioLabel: prof.label,
+      compressedSize,
+      name,
+      displayName: name || `(Unbenannt #${String(slot).padStart(2, '0')})`,
+      bitmap,
+      modelId,
+      timers,
+      flags: {
+        telemetryProtocol, thrTrim, noGlobalFunctions, displayTrims, ignoreSensorIds,
+        trimInc, disableThrottleWarning, displayChecklist, extendedLimits, extendedTrims, throttleReversed
+      },
+      switchWarnings,
+      rssi: { disabled: rssiDisabled, warn: rssiWarn, crit: rssiCrit },
+      varioSensor,
+      modules,
+      trainer,
+      inputs,
+      mixes,
+      limits,
+      curves,
+      logicalSwitches,
+      specialFunctions,
+      flightModes,
+      gvarDefs,
+      telemetrySensors,
+      telemetryScreens,
+      luaScripts
+    };
+    modelRawBytes.set(model, { bytes: bytes.slice(), profileKey: prof.key });
+    return model;
+  }
+
+  // =========================================================================
+  // EdgeTX 2.12.6 YAML Exporter (modelXX.yml) + Pure-JS ZIP Builder
+  // =========================================================================
+
+  const modelRawBytes = new WeakMap();
+
+  const ETX_SEMVER = '2.12.6';
+  const ETX_STICKS = ['LH', 'LV', 'RV', 'RH'];
+  const ETX_POTS_SLIDERS = ['P1', 'P2', 'P3', 'P4', 'SL1', 'SL2', 'SL3', 'SL4'];
+  const ETX_TRIM_SW = [
+    'TrimRudLeft', 'TrimRudRight', 'TrimEleDown', 'TrimEleUp',
+    'TrimThrDown', 'TrimThrUp', 'TrimAilLeft', 'TrimAilRight'
+  ];
+  const ETX_LS_FUNCS = [
+    'FUNC_NONE', 'FUNC_VEQUAL', 'FUNC_VALMOSTEQUAL', 'FUNC_VPOS', 'FUNC_VNEG',
+    'FUNC_NONE', 'FUNC_APOS', 'FUNC_ANEG', 'FUNC_AND', 'FUNC_OR', 'FUNC_XOR', 'FUNC_EDGE',
+    'FUNC_EQUAL', 'FUNC_GREATER', 'FUNC_LESS', 'FUNC_DIFFEGREATER',
+    'FUNC_ADIFFEGREATER', 'FUNC_TIMER', 'FUNC_STICKY'
+  ];
+  const ETX_CFN_FUNCS = {
+    0: 'OVERRIDE_CHANNEL', 1: 'TRAINER', 2: 'INSTANT_TRIM', 3: 'RESET',
+    4: 'SET_TIMER', 5: 'ADJUST_GVAR', 6: 'VOLUME', 7: 'SET_FAILSAFE',
+    8: 'RANGECHECK', 9: 'BIND', 10: 'PLAY_SOUND', 11: 'PLAY_TRACK',
+    12: 'PLAY_VALUE', 14: 'PLAY_SCRIPT', 16: 'BACKGND_MUSIC',
+    17: 'BACKGND_MUSIC_PAUSE', 18: 'VARIO', 19: 'HAPTIC', 20: 'LOGS',
+    21: 'BACKLIGHT', 22: 'SCREENSHOT', 23: 'RACING_MODE'
+  };
+  const ETX_SOUNDS = [
+    'Bp1', 'Bp2', 'Bp3', 'Wrn1', 'Wrn2', 'Chee', 'Rata', 'Tick',
+    'Sirn', 'Ring', 'SciF', 'Robt', 'Chrp', 'Tada', 'Crck', 'Alrm'
+  ];
+  const ETX_RESET_LUT = ['Tmr1', 'Tmr2', 'Tmr3', 'All', 'Tele', 'Trims'];
+  const ETX_GVAR_MODE_LUT = ['Cst', 'Src', 'GVar', 'IncDec'];
+  const ETX_TRAINER_CFN_LUT = ['sticks', 'Rud', 'Ele', 'Thr', 'Ail', 'chans'];
+  const ETX_MOD_TYPE_LUT = {
+    0: 'TYPE_NONE', 1: 'TYPE_PPM', 2: 'TYPE_XJT_PXX1', 3: 'TYPE_ISRM_PXX2',
+    4: 'TYPE_DSM2', 5: 'TYPE_CROSSFIRE', 6: 'TYPE_MULTIMODULE', 7: 'TYPE_R9M_PXX1',
+    8: 'TYPE_R9M_PXX2', 9: 'TYPE_R9M_LITE_PXX1', 10: 'TYPE_R9M_LITE_PXX2',
+    11: 'TYPE_GHOST', 12: 'TYPE_R9M_LITE_PRO_PXX2', 13: 'TYPE_SBUS', 14: 'TYPE_XJT_LITE_PXX2'
+  };
+  const ETX_FAILSAFE_LUT = ['NOT_SET', 'HOLD', 'CUSTOM', 'NOPULSES', 'RECEIVER'];
+  const ETX_TRAINER_MODE_LUT = [
+    'OFF', 'MASTER_TRAINER_JACK', 'SLAVE', 'MASTER_SBUS_EXT',
+    'MASTER_CPPM_EXT', 'MASTER_SERIAL', 'MASTER_BT', 'SLAVE_BT', 'MASTER_MULTI'
+  ];
+  const ETX_SENSOR_FORMULAS = [
+    'FORMULA_ADD', 'FORMULA_AVERAGE', 'FORMULA_MIN', 'FORMULA_MAX',
+    'FORMULA_MULTIPLY', 'FORMULA_TOTALIZE', 'FORMULA_CELL',
+    'FORMULA_CONSUMPTION', 'FORMULA_DIST'
+  ];
+  const ETX_SWASH_TYPES = ['TYPE_NONE', 'TYPE_120', 'TYPE_120X', 'TYPE_140', 'TYPE_90'];
+  const ETX_POTS_WARN_MODES = ['WARN_OFF', 'WARN_MANUAL', 'WARN_AUTO'];
+
+  function etxSwitch(v, srcProf = PROFILES.x9e, dstProf = srcProf) {
+    if (!v) return 'NONE';
+    const inv = v < 0;
+    const a = Math.abs(v);
+    const swEnd = srcProf.swLetters.length * 3;
+    const xpotEnd = swEnd + srcProf.numXpots * 6;
+    const trimEnd = xpotEnd + srcProf.numTrims * 2;
+    const lsEnd = trimEnd + 64;
+    const onIdx = lsEnd + 1;
+    const oneIdx = lsEnd + 2;
+    const fmEnd = oneIdx + 9;
+    const telemStreamIdx = fmEnd + 1;
+    const sensEnd = telemStreamIdx + 60;
+    const actIdx = sensEnd + 1;
+    let s;
+    if (a <= swEnd) {
+      const swIdx = Math.floor((a - 1) / 3);
+      if (swIdx >= dstProf.swLetters.length) return 'NONE';
+      s = 'S' + srcProf.swLetters[swIdx] + ((a - 1) % 3);
+    } else if (a <= xpotEnd) {
+      const p = a - swEnd - 1;
+      s = '6P' + Math.floor(p / 6) + (p % 6);
+    } else if (a <= trimEnd) {
+      const trimAll = [
+        'TrimRudLeft', 'TrimRudRight', 'TrimEleDown', 'TrimEleUp',
+        'TrimThrDown', 'TrimThrUp', 'TrimAilLeft', 'TrimAilRight',
+        'TrimT5Down', 'TrimT5Up', 'TrimT6Down', 'TrimT6Up'
+      ];
+      s = trimAll[a - xpotEnd - 1] || 'NONE';
+    } else if (a <= lsEnd) {
+      s = 'L' + (a - trimEnd);
+    } else if (a === onIdx) {
+      return inv ? 'OFF' : 'ON';
+    } else if (a === oneIdx) {
+      s = 'ONE';
+    } else if (a <= fmEnd) {
+      s = 'FM' + (a - oneIdx - 1);
+    } else if (a === telemStreamIdx) {
+      s = 'TELEMETRY_STREAMING';
+    } else if (a <= sensEnd) {
+      s = 'T' + (a - telemStreamIdx);
+    } else if (a === actIdx) {
+      s = 'RADIO_ACTIVITY';
+    } else {
+      return 'NONE';
+    }
+    return (inv ? '!' : '') + s;
+  }
+
+  function mapPotSliderTag(srcTag, srcKey, dstKey) {
+    if (srcKey === dstKey) return srcTag;
+    // Cross-radio mapping between X9E (P1..P4, SL1..SL4) and TX16S (P1, P2=6POS, P3=S2, EXT1..2, SL1..SL2)
+    if (srcKey === 'x9e' && dstKey === 'tx16s') {
+      const m = { P1: 'P1', P2: 'P3', P3: 'EXT1', P4: 'EXT2', SL1: 'SL1', SL2: 'SL2', SL3: 'SL1', SL4: 'SL2' };
+      return m[srcTag] || 'P1';
+    }
+    if (srcKey === 'tx16s' && dstKey === 'x9e') {
+      const m = { P1: 'P1', P2: 'P3', P3: 'P2', EXT1: 'P4', EXT2: 'SL3', SL1: 'SL1', SL2: 'SL2' };
+      return m[srcTag] || 'P1';
+    }
+    return srcTag;
+  }
+
+  function etxSource(v, srcProf = PROFILES.x9e, dstProf = srcProf) {
+    if (!v) return 'NONE';
+    if (v >= 1 && v <= 32) return 'I' + (v - 1);
+    const luaEnd = 32 + srcProf.numLua;
+    if (v <= luaEnd) {
+      const p = v - 33;
+      return `lua(${Math.floor(p / 6)},${p % 6})`;
+    }
+    const stickEnd = luaEnd + 4;
+    if (v <= stickEnd) return ETX_STICKS[v - luaEnd - 1];
+    const potEnd = stickEnd + srcProf.etxPotSlider.length;
+    if (v <= potEnd) {
+      return mapPotSliderTag(srcProf.etxPotSlider[v - stickEnd - 1], srcProf.key, dstProf.key);
+    }
+    const mouseEnd = potEnd + (srcProf.hasMouse ? 2 : 0);
+    if (srcProf.hasMouse && v <= mouseEnd) return ['JSx', 'JSy'][v - potEnd - 1];
+    const maxIdx = mouseEnd + 1;
+    if (v === maxIdx) return 'MAX';
+    const cycEnd = maxIdx + 3;
+    if (v <= cycEnd) return 'CYC' + (v - maxIdx);
+    const trimEnd = cycEnd + srcProf.numTrims;
+    if (v <= trimEnd) return 'T' + (v - cycEnd);
+    const swEnd = trimEnd + srcProf.swLetters.length;
+    if (v <= swEnd) {
+      const swIdx = v - trimEnd - 1;
+      if (swIdx >= dstProf.swLetters.length) return 'NONE';
+      return 'S' + srcProf.swLetters[swIdx];
+    }
+    const lsEnd = swEnd + 64;
+    if (v <= lsEnd) return `ls(${v - swEnd})`;
+    const trEnd = lsEnd + 16;
+    if (v <= trEnd) return `tr(${v - lsEnd - 1})`;
+    const chEnd = trEnd + 32;
+    if (v <= chEnd) return `ch(${v - trEnd - 1})`;
+    const gvEnd = chEnd + 9;
+    if (v <= gvEnd) return `gv(${v - chEnd - 1})`;
+    if (v === gvEnd + 1) return 'TX_VOLTAGE';
+    if (v === gvEnd + 2) return 'TX_TIME';
+    const tmrStart = gvEnd + 8;
+    if (v >= tmrStart && v <= tmrStart + 2) return 'Tmr' + (v - tmrStart + 1);
+    const telemStart = tmrStart + 3;
+    if (v >= telemStart && v < telemStart + 180) {
+      const p = v - telemStart;
+      const idx = Math.floor(p / 3);
+      const sign = ['', '-', '+'][p % 3];
+      return `tele(${sign}${idx})`;
+    }
+    return 'NONE';
+  }
+
+  function etxLargeGvar(val) {
+    if (val >= 1024) return `gv(${val - 1024})`;
+    if (val >= 1015) return `!gv(${1023 - val})`;
+    if (val < -1024) return `!gv(${-val - 1025})`;
+    if (val < -1015) return `gv(${val + 1024})`;
+    return val;
+  }
+
+  function etxSmallGvar(val) {
+    if (val >= 119 && val <= 127) return `!gv(${127 - val})`;
+    if (val >= -128 && val <= -120) return `gv(${val + 128})`;
+    return val;
+  }
+
+  function etxLimitGvar(raw) {
+    if (raw >= 1024) return 'GV' + (1 + raw - 1024);
+    if (raw >= 1015) return '-GV' + (1024 - raw);
+    if (raw < -1024) return '-GV' + (-raw - 1024);
+    if (raw < -1015) return 'GV' + (raw + 1025);
+    return raw;
+  }
+
+  function etxFlightModes(mask) {
+    let s = '';
+    for (let i = 0; i < 9; i++) s += ((mask >> i) & 1) ? '1' : '0';
+    return s;
+  }
+
+  function etxLswTimer(val) {
+    return val < -109 ? (129 + val) : (val < 7 ? (113 + val) * 5 : (53 + val) * 10);
+  }
+
+  function yamlScalar(v) {
+    if (typeof v === 'number') return String(v);
+    if (typeof v === 'boolean') return v ? '1' : '0';
+    const s = String(v);
+    if (s === '') return '""';
+    const needsQuote =
+      /^[\s!@#%&*?,|>'"`{}\[\]-]/.test(s) ||
+      /[:#\n\r\t]/.test(s) ||
+      /\s$/.test(s) ||
+      /^(true|false|yes|no|on|off|null|~)$/i.test(s) ||
+      /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s);
+    if (!needsQuote) return s;
+    return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  }
+
+  function toYaml(obj, indent = 0) {
+    const pad = ' '.repeat(indent);
+    const lines = [];
+    if (Array.isArray(obj)) {
+      for (const item of obj) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          const keys = Object.keys(item);
+          keys.forEach((k, idx) => {
+            const val = item[k];
+            const prefix = idx === 0 ? `${pad}- ` : `${pad}  `;
+            if (val !== null && typeof val === 'object') {
+              lines.push(`${prefix}${k}:`);
+              lines.push(toYaml(val, indent + 4));
+            } else {
+              lines.push(`${prefix}${k}: ${yamlScalar(val)}`);
+            }
+          });
+        } else {
+          lines.push(`${pad}- ${yamlScalar(item)}`);
+        }
+      }
+      return lines.join('\n');
+    }
+    for (const k of Object.keys(obj)) {
+      const val = obj[k];
+      if (val === undefined || val === null) continue;
+      if (typeof val === 'object') {
+        if (Array.isArray(val)) {
+          if (!val.length) continue;
+          lines.push(`${pad}${k}:`);
+          lines.push(toYaml(val, indent + 1));
+        } else {
+          const subKeys = Object.keys(val);
+          if (!subKeys.length) continue;
+          lines.push(`${pad}${k}:`);
+          lines.push(toYaml(val, indent + 3));
+        }
+      } else {
+        lines.push(`${pad}${k}: ${yamlScalar(val)}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function modelBytesToEdgeTxYaml(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey) {
+    const srcProf = PROFILES[srcProfileKey] || PROFILES.x9e;
+    const dstProf = PROFILES[targetProfileKey] || srcProf;
+    const M_OFF = srcProf.M_OFF;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const sw = v => etxSwitch(v, srcProf, dstProf);
+    const src = v => etxSource(v, srcProf, dstProf);
+    const root = { semver: ETX_SEMVER };
+
+    // 1. Header
+    const name = readZChar(bytes, M_OFF.header, srcProf.headerNameLen);
+    const modelId = [bytes[M_OFF.header + srcProf.headerNameLen], bytes[M_OFF.header + srcProf.headerNameLen + 1]];
+    const bitmap = readCStr(bytes, M_OFF.header + srcProf.headerNameLen + 2, srcProf.headerBitmapLen);
+    const header = { name, bitmap };
+    const headerModId = {};
+    for (let m = 0; m < 2; m++) {
+      const modType = bytes[M_OFF.moduleData + m * 29] & 0x0F;
+      if (modType !== 0) headerModId[String(m)] = { val: modelId[m] };
+    }
+    if (Object.keys(headerModId).length) header.modelId = headerModId;
+    root.header = header;
+
+    // 2. Timers
+    const timers = {};
+    for (let i = 0; i < 3; i++) {
+      const o = M_OFF.timers + i * 16;
+      const w0 = dv.getUint32(o, true);
+      const w1 = dv.getUint32(o + 4, true);
+      const rawMode = signExtend(w0 & 0x1FF, 9);
+      const start = (w0 >>> 9) & 0x7FFFFF;
+      const value = signExtend(w1 & 0xFFFFFF, 24);
+      const countdownBeep = (w1 >>> 24) & 3;
+      const minuteBeep = (w1 >>> 26) & 1;
+      const persistent = (w1 >>> 27) & 3;
+      const tname = readZChar(bytes, o + 8, 8);
+      if (rawMode === 0 && start === 0 && !tname) continue;
+      let modeStr = 'OFF', swStr = 'NONE';
+      if (rawMode === 1) modeStr = 'ON';
+      else if (rawMode === 2) modeStr = 'THR';
+      else if (rawMode === 3) modeStr = 'THR_REL';
+      else if (rawMode === 4) modeStr = 'THR_START';
+      else if (rawMode > 4) { modeStr = 'ON'; swStr = sw(rawMode - 4); }
+      else if (rawMode < 0) { modeStr = 'ON'; swStr = sw(rawMode); }
+      timers[String(i)] = {
+        swtch: swStr,
+        mode: modeStr,
+        name: tname,
+        minuteBeep,
+        countdownBeep,
+        start,
+        persistent,
+        countdownStart: 0,
+        value,
+        showElapsed: 0,
+        extraHaptic: 0
+      };
+    }
+    if (Object.keys(timers).length) root.timers = timers;
+
+    // 3. Flags
+    const f0 = bytes[M_OFF.flags1];
+    const f1 = bytes[M_OFF.flags1 + 1];
+    const f2 = bytes[M_OFF.flags2];
+    root.noGlobalFunctions = (f0 >> 4) & 1;
+    root.thrTrim = (f0 >> 3) & 1;
+    root.trimInc = signExtend(f1 & 7, 3);
+    root.displayTrims = (f0 >> 5) & 3;
+    root.ignoreSensorIds = (f0 >> 7) & 1;
+    root.showInstanceIds = 0;
+    root.disableThrottleWarning = (f1 >> 3) & 1;
+    root.enableCustomThrottleWarning = 0;
+    root.customThrottleWarningPosition = 0;
+    root.beepANACenter = dv.getUint16(M_OFF.beepANACenter, true);
+    root.extendedLimits = (f1 >> 5) & 1;
+    root.extendedTrims = (f1 >> 6) & 1;
+    root.throttleReversed = (f1 >> 7) & 1;
+    root.checklistInteractive = 0;
+
+    // 4. Flight Modes
+    const flightModeData = {};
+    const fmTrimBytes = srcProf.numTrims * 2;
+    const outTrims = Math.min(srcProf.numTrims, dstProf.numTrims);
+    for (let i = 0; i < 9; i++) {
+      const o = M_OFF.flightModeData + i * srcProf.fmSize;
+      const trim = {};
+      for (let t = 0; t < outTrims; t++) {
+        const tw = dv.getUint16(o + t * 2, true);
+        const val = signExtend(tw & 0x7FF, 11);
+        const mode = (tw >>> 11) & 0x1F;
+        if (val !== 0 || mode !== 0) trim[String(t)] = { value: val, mode };
+      }
+      const fmName = readZChar(bytes, o + fmTrimBytes, 10);
+      const fmSw = signExtend(dv.getUint16(o + fmTrimBytes + 10, true) & 0x1FF, 9);
+      const fadeIn = bytes[o + fmTrimBytes + 12];
+      const fadeOut = bytes[o + fmTrimBytes + 13];
+      const gvars = {};
+      for (let g = 0; g < 9; g++) {
+        const gv = dv.getInt16(o + fmTrimBytes + 14 + g * 2, true);
+        const isDef = (i === 0 ? gv === 0 : gv === 1025);
+        if (!isDef) gvars[String(g)] = { val: gv };
+      }
+      const hasAny = i === 0 || Object.keys(trim).length || fmName || fmSw !== 0 || fadeIn || fadeOut || Object.keys(gvars).length;
+      if (hasAny) {
+        const fmNode = {};
+        if (Object.keys(trim).length) fmNode.trim = trim;
+        if (i > 0) fmNode.swtch = sw(fmSw);
+        fmNode.name = fmName;
+        fmNode.fadeIn = fadeIn;
+        fmNode.fadeOut = fadeOut;
+        if (Object.keys(gvars).length) fmNode.gvars = gvars;
+        flightModeData[String(i)] = fmNode;
+      }
+    }
+    if (Object.keys(flightModeData).length) root.flightModeData = flightModeData;
+
+    // 5. MixData
+    const mixData = [];
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.mixData + i * 20;
+      const w0 = dv.getUint16(o, true);
+      const w1 = dv.getUint16(o + 2, true);
+      const w2 = dv.getUint32(o + 4, true);
+      const srcRaw = w1 & 0x3FF;
+      if (!srcRaw) continue;
+      const weight = signExtend(w0 & 0x7FF, 11);
+      const destCh = (w0 >>> 11) & 0x1F;
+      const carryTrim = (w1 >>> 10) & 1;
+      const mixWarn = (w1 >>> 11) & 3;
+      const mltpx = (w1 >>> 13) & 3;
+      const offset = signExtend(w2 & 0x3FFF, 14);
+      const swtch = signExtend((w2 >>> 14) & 0x1FF, 9);
+      const flightModes = (w2 >>> 23) & 0x1FF;
+      const curveType = bytes[o + 8];
+      const curveVal = dv.getInt8(o + 9);
+      mixData.push({
+        destCh,
+        srcRaw: src(srcRaw),
+        weight: etxLargeGvar(weight),
+        swtch: sw(swtch),
+        curve: { type: curveType, value: curveType <= 1 ? etxSmallGvar(curveVal) : curveVal },
+        delayPrec: 0,
+        delayUp: bytes[o + 10],
+        delayDown: bytes[o + 11],
+        speedPrec: 0,
+        speedUp: bytes[o + 12],
+        speedDown: bytes[o + 13],
+        carryTrim,
+        mltpx: ['ADD', 'MUL', 'REPL'][mltpx] || 'ADD',
+        mixWarn,
+        flightModes: etxFlightModes(flightModes),
+        offset: etxLargeGvar(offset),
+        name: readZChar(bytes, o + 14, 6)
+      });
+    }
+    if (mixData.length) root.mixData = mixData;
+
+    // 6. LimitData
+    const limitData = {};
+    for (let i = 0; i < 32; i++) {
+      const o = M_OFF.limitData + i * 13;
+      const w0 = dv.getUint32(o, true);
+      const w1 = dv.getUint16(o + 4, true);
+      const minRaw = signExtend(w0 & 0x7FF, 11);
+      const maxRaw = signExtend((w0 >>> 11) & 0x7FF, 11);
+      const ppmCenter = signExtend((w0 >>> 22) & 0x3FF, 10);
+      const offsetRaw = signExtend(w1 & 0x7FF, 11);
+      const symetrical = (w1 >>> 11) & 1;
+      const revert = (w1 >>> 12) & 1;
+      const curve = dv.getInt8(o + 6);
+      const cname = readZChar(bytes, o + 7, 6);
+      if (minRaw || maxRaw || offsetRaw || ppmCenter || symetrical || revert || curve || cname) {
+        limitData[String(i)] = {
+          min: etxLimitGvar(minRaw),
+          max: etxLimitGvar(maxRaw),
+          revert,
+          offset: etxLimitGvar(offsetRaw),
+          ppmCenter,
+          symetrical,
+          name: cname,
+          curve
+        };
+      }
+    }
+    if (Object.keys(limitData).length) root.limitData = limitData;
+
+    // 7. ExpoData + InputNames
+    const expoData = [];
+    const usedInputs = new Set();
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.expoData + i * 17;
+      const w0 = dv.getUint16(o, true);
+      const mode = w0 & 3;
+      if (!mode) continue;
+      const scale = (w0 >>> 2) & 0x3FFF;
+      const w1 = dv.getUint16(o + 2, true);
+      const srcRaw = w1 & 0x3FF;
+      const trimSource = signExtend((w1 >>> 10) & 0x3F, 6);
+      const w2 = dv.getUint32(o + 4, true);
+      const chn = w2 & 0x1F;
+      const swtch = signExtend((w2 >>> 5) & 0x1FF, 9);
+      const flightModes = (w2 >>> 14) & 0x1FF;
+      const weight = signExtend((w2 >>> 23) & 0xFF, 8);
+      const ename = readZChar(bytes, o + 8, 6);
+      const offset = dv.getInt8(o + 14);
+      const curveType = bytes[o + 15];
+      const curveVal = dv.getInt8(o + 16);
+      usedInputs.add(chn);
+      expoData.push({
+        srcRaw: src(srcRaw),
+        scale,
+        mode,
+        chn,
+        swtch: sw(swtch),
+        flightModes: etxFlightModes(flightModes),
+        weight: etxSmallGvar(weight),
+        offset: etxSmallGvar(offset),
+        curve: { type: curveType, value: curveType <= 1 ? etxSmallGvar(curveVal) : curveVal },
+        trimSource,
+        name: ename
+      });
+    }
+    if (expoData.length) root.expoData = expoData;
+
+    const inputNamesObj = {};
+    for (let i = 0; i < 32; i++) {
+      const nm = readZChar(bytes, M_OFF.inputNames + i * 4, 4);
+      if (nm && usedInputs.has(i)) inputNamesObj[String(i)] = { val: nm };
+    }
+    if (Object.keys(inputNamesObj).length) root.inputNames = inputNamesObj;
+
+    // 8. Curves + Points
+    const curvesObj = {};
+    const pointsObj = {};
+    let ptOff = M_OFF.points;
+    let outPidx = 0;
+    const ptEnd = M_OFF.points + 512;
+    for (let i = 0; i < 32; i++) {
+      const o = M_OFF.curves + i * 4;
+      const b0 = bytes[o];
+      const type = b0 & 1;
+      const smooth = (b0 >> 1) & 1;
+      const ptsDelta = signExtend((b0 >> 2) & 0x3F, 6);
+      const nPts = ptsDelta + 5;
+      const cname = readZChar(bytes, o + 1, 3);
+      const ys = [];
+      for (let p = 0; p < nPts && ptOff < ptEnd; p++) ys.push(dv.getInt8(ptOff++));
+      const xs = [];
+      if (type === 1) {
+        for (let p = 0; p < nPts - 2 && ptOff < ptEnd; p++) xs.push(dv.getInt8(ptOff++));
+      }
+      const isUsed = !!(cname || type === 1 || smooth || nPts !== 5 || ys.some(y => y !== 0));
+      if (isUsed) {
+        curvesObj[String(i)] = { type, smooth, points: ptsDelta, name: cname };
+        for (const y of ys) pointsObj[String(outPidx++)] = { val: y };
+        for (const x of xs) pointsObj[String(outPidx++)] = { val: x };
+      } else {
+        outPidx += 5;
+      }
+    }
+    if (Object.keys(curvesObj).length) {
+      root.curves = curvesObj;
+      root.points = pointsObj;
+    }
+
+    // 9. Logical Switches
+    const logicalSw = {};
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.logicalSw + i * 9;
+      const func = bytes[o];
+      if (!func) continue;
+      const w = dv.getUint32(o + 1, true);
+      const v1 = signExtend(w & 0x3FF, 10);
+      const v3 = signExtend((w >>> 10) & 0x3FF, 10);
+      const andsw = signExtend((w >>> 20) & 0x1FF, 9);
+      const v2 = dv.getInt16(o + 5, true);
+      const delay = bytes[o + 7];
+      const duration = bytes[o + 8];
+      let def;
+      if (func === 8 || func === 9 || func === 10 || func === 18) {
+        def = `${sw(v1)},${sw(v2)}`;
+      } else if (func === 11) {
+        const t3 = v3 < 0 ? '<' : (v3 === 0 ? '-' : String(etxLswTimer(v2 + v3)));
+        def = `${sw(v1)},${etxLswTimer(v2)},${t3}`;
+      } else if (func === 12 || func === 13 || func === 14) {
+        def = `${src(v1)},${src(v2)}`;
+      } else if (func === 17) {
+        def = `${etxLswTimer(v1)},${etxLswTimer(v2)}`;
+      } else {
+        def = `${src(v1)},${v2}`;
+      }
+      logicalSw[String(i)] = {
+        func: ETX_LS_FUNCS[func] || 'FUNC_NONE',
+        def,
+        delay,
+        duration,
+        andsw: sw(andsw),
+        lsPersist: 0,
+        lsState: 0
+      };
+    }
+    if (Object.keys(logicalSw).length) root.logicalSw = logicalSw;
+
+    // 10. Custom Functions
+    const customFn = {};
+    const cfnStride = srcProf.cfnSize;
+    const cfnNameLen = srcProf.cfnNameLen;
+    const cfnActiveOff = cfnStride - 1;
+    for (let i = 0; i < 64; i++) {
+      const o = M_OFF.customFn + i * cfnStride;
+      const w0 = dv.getUint16(o, true);
+      const swtch = signExtend(w0 & 0x1FF, 9);
+      const func = (w0 >> 9) & 0x7F;
+      if (swtch === 0) continue;
+      const fnName = ETX_CFN_FUNCS[func];
+      if (!fnName) continue;
+      const val = dv.getInt16(o + 2, true);
+      const mode = bytes[o + 4];
+      const param = bytes[o + 5];
+      const playName = readCStr(bytes, o + 2, cfnNameLen);
+      const active = bytes[o + cfnActiveOff];
+      const isPlay = (func >= 10 && func <= 12) || func === 19;
+      let parts = [];
+      if (func === 0) parts = [param, val];
+      else if (func === 1) parts = [ETX_TRAINER_CFN_LUT[param] || 'sticks'];
+      else if (func === 3) parts = [ETX_RESET_LUT[param] || String(param - 5)];
+      else if (func === 4) parts = [ETX_RESET_LUT[param] || 'Tmr1', val];
+      else if (func === 5) {
+        const mName = ETX_GVAR_MODE_LUT[mode] || 'Cst';
+        const pVal = (mode === 1) ? src(val) : (mode === 2 ? `gv(${val})` : val);
+        parts = [param, mName, pVal];
+      } else if (func === 6 || func === 12 || func === 21) parts = [src(val)];
+      else if (func === 7 || func === 8 || func === 9) parts = [val === 0 ? 'Int' : 'Ext'];
+      else if (func === 10) parts = [ETX_SOUNDS[val] || 'Bp1'];
+      else if (func === 11 || func === 14 || func === 16) parts = [playName];
+      else if (func === 19 || func === 20) parts = [val];
+      parts.push(isPlay ? 1 : (active ? 1 : 0));
+      if (isPlay) {
+        parts.push(active === 255 ? '!1x' : (active === 0 ? '1x' : String(active)));
+      }
+      customFn[String(i)] = { swtch: sw(swtch), func: fnName, def: parts.join(',') };
+    }
+    if (Object.keys(customFn).length) root.customFn = customFn;
+
+    // 11. SwashR (if enabled)
+    const swashType = bytes[M_OFF.swashR] & 0x07;
+    if (swashType) {
+      root.swashR = {
+        type: ETX_SWASH_TYPES[swashType] || 'TYPE_NONE',
+        value: bytes[M_OFF.swashR + 1],
+        collectiveSource: src(bytes[M_OFF.swashR + 2]),
+        aileronSource: src(bytes[M_OFF.swashR + 3]),
+        elevatorSource: src(bytes[M_OFF.swashR + 4]),
+        collectiveWeight: dv.getInt8(M_OFF.swashR + 5),
+        aileronWeight: dv.getInt8(M_OFF.swashR + 6),
+        elevatorWeight: dv.getInt8(M_OFF.swashR + 7)
+      };
+    }
+
+    // 12. ThrTraceSrc
+    const thrTr = bytes[M_OFF.thrTraceSrc];
+    const numPots = srcProf.etxPotSlider.length;
+    root.thrTraceSrc = thrTr === 0
+      ? 'RV'
+      : (thrTr <= numPots ? mapPotSliderTag(srcProf.etxPotSlider[thrTr - 1], srcProf.key, dstProf.key) : `ch(${thrTr - numPots - 1})`);
+
+    // 13. Switch warnings
+    const swWarnObj = {};
+    const maxSw = Math.min(srcProf.swLetters.length, dstProf.swLetters.length);
+    if (srcProf.hasSwWarnEnable) {
+      const swWarnStateLo = dv.getUint32(M_OFF.switchWarningState, true);
+      const swWarnStateHi = dv.getUint32(M_OFF.switchWarningState + 4, true);
+      const swWarnEnable = dv.getUint32(M_OFF.switchWarningEnable, true);
+      for (let i = 0; i < maxSw; i++) {
+        const bitPos = i * 2;
+        const pos = bitPos < 32 ? ((swWarnStateLo >>> bitPos) & 3) : ((swWarnStateHi >>> (bitPos - 32)) & 3);
+        if (pos > 0 && pos <= 3 && ((swWarnEnable >>> i) & 1) === 0) {
+          swWarnObj['S' + srcProf.swLetters[i]] = { pos: ['up', 'mid', 'down'][pos - 1] };
+        }
+      }
+    } else {
+      const swWarn = dv.getUint32(M_OFF.switchWarningState, true);
+      for (let i = 0; i < maxSw; i++) {
+        const pos = (swWarn >>> (i * 3)) & 7;
+        if (pos >= 1 && pos <= 3) {
+          swWarnObj['S' + srcProf.swLetters[i]] = { pos: ['up', 'mid', 'down'][pos - 1] };
+        }
+      }
+    }
+    if (Object.keys(swWarnObj).length) root.switchWarning = swWarnObj;
+
+    root.thrTrimSw = f2 & 0x07;
+    root.potsWarnMode = ETX_POTS_WARN_MODES[(f2 >> 3) & 0x03] || 'WARN_OFF';
+    root.potsWarnEnabled = bytes[M_OFF.potsWarnEnabled];
+    const potsPos = {};
+    const potsLen = Math.min(srcProf.numPotsWarn, dstProf.numPotsWarn);
+    for (let i = 0; i < potsLen; i++) {
+      const pv = dv.getInt8(M_OFF.potsWarnPosition + i);
+      if (pv !== 0) potsPos[String(i)] = { val: pv };
+    }
+    if (Object.keys(potsPos).length) root.potsWarnPosition = potsPos;
+    root.displayChecklist = (f1 >> 4) & 1;
+
+    // 14. GVars
+    const gvarsObj = {};
+    for (let i = 0; i < 9; i++) {
+      const o = M_OFF.gvars + i * 7;
+      const gname = readZChar(bytes, o, 3);
+      const w = dv.getUint32(o + 3, true);
+      const min = w & 0xFFF;
+      const max = (w >>> 12) & 0xFFF;
+      const popup = (w >>> 24) & 1;
+      const prec = (w >>> 25) & 1;
+      const unit = (w >>> 26) & 3;
+      if (gname || min || max || popup || prec || unit) {
+        gvarsObj[String(i)] = { name: gname, min, max, popup, prec, unit };
+      }
+    }
+    if (Object.keys(gvarsObj).length) root.gvars = gvarsObj;
+
+    // 15. Telemetry & Vario & RSSI
+    root.telemetryProtocol = f0 & 7;
+    const varioSrc = bytes[M_OFF.varioData] & 0x7F;
+    root.varioData = {
+      source: varioSrc ? (varioSrc - 1) : 'none',
+      centerSilent: (bytes[M_OFF.varioData] >> 7) & 1,
+      centerMax: dv.getInt8(M_OFF.varioData + 1),
+      centerMin: dv.getInt8(M_OFF.varioData + 2),
+      min: dv.getInt8(M_OFF.varioData + 3),
+      max: dv.getInt8(M_OFF.varioData + 4)
+    };
+    const rssiSrc = bytes[M_OFF.rssiSource];
+    root.rssiSource = rssiSrc ? (rssiSrc - 1) : 'none';
+    if (dstProf.hasTopbarVoltsAlt) {
+      const voltsSrc = srcProf.hasTopbarVoltsAlt ? bytes[M_OFF.voltsSource] : 0;
+      const altSrc = srcProf.hasTopbarVoltsAlt ? bytes[M_OFF.altitudeSource] : 0;
+      root.voltsSource = voltsSrc ? (voltsSrc - 1) : 'none';
+      root.altitudeSource = altSrc ? (altSrc - 1) : 'none';
+    }
+    root.rfAlarms = {
+      warning: 45 + signExtend((bytes[M_OFF.rssiAlarms] >> 2) & 0x3F, 6),
+      critical: 42 + signExtend((bytes[M_OFF.rssiAlarms + 1] >> 2) & 0x3F, 6)
+    };
+    root.disableTelemetryWarning = bytes[M_OFF.rssiAlarms] & 1;
+
+    // 16. Modules
+    const moduleData = {};
+    for (let m = 0; m < 2; m++) {
+      const o = M_OFF.moduleData + m * 29;
+      const b0 = bytes[o];
+      const b3 = bytes[o + 3];
+      const mtype = b0 & 0x0F;
+      if (mtype === 0) continue;
+      const rfProto = signExtend((b0 >> 4) & 0x0F, 4);
+      const channelsStart = bytes[o + 1];
+      const channelsCount = dv.getInt8(o + 2) + 8;
+      const failsafeMode = b3 & 0x0F;
+      const subType = (b3 >> 4) & 0x07;
+      const modNode = {
+        type: ETX_MOD_TYPE_LUT[mtype] || 'TYPE_NONE'
+      };
+      if (mtype === 2 || mtype === 14) modNode.subType = PXX1_SUBTYPES[subType] || 'D16';
+      else if (mtype === 3) modNode.subType = ISRM_SUBTYPES[subType] || 'ACCESS';
+      else if (mtype === 4) modNode.subType = DSM2_SUBTYPES[rfProto & 0xF] || 'DSMX';
+      else if (mtype === 6) {
+        const mp = ((rfProto & 0xF) + ((bytes[o + 4] & 0x07) << 4)) + 1;
+        modNode.subType = `${mp},${subType}`;
+      } else if (mtype === 7 || mtype === 9) modNode.subType = R9M_SUBTYPES[subType] || 'EU';
+      else if (mtype === 1) modNode.subType = 'NOTLM';
+      modNode.channelsStart = channelsStart;
+      modNode.channelsCount = channelsCount;
+      modNode.failsafeMode = ETX_FAILSAFE_LUT[failsafeMode] || 'NOT_SET';
+      if (mtype === 2 || mtype === 7 || mtype === 9) {
+        modNode.mod = { pxx: { power: bytes[o + 4] & 0x03 } };
+      } else if (mtype === 1) {
+        modNode.mod = {
+          ppm: {
+            delay: signExtend(bytes[o + 4] & 0x3F, 6),
+            pulsePol: (bytes[o + 4] >> 6) & 1,
+            outputType: (bytes[o + 4] >> 7) & 1,
+            frameLength: dv.getInt8(o + 5)
+          }
+        };
+      }
+      moduleData[String(m)] = modNode;
+    }
+    if (Object.keys(moduleData).length) root.moduleData = moduleData;
+
+    // 17. Failsafe Channels
+    const fsObj = {};
+    for (let i = 0; i < 32; i++) {
+      const fv = dv.getInt16(M_OFF.failsafeChannels + i * 2, true);
+      if (fv !== 0) fsObj[String(i)] = { val: fv };
+    }
+    if (Object.keys(fsObj).length) root.failsafeChannels = fsObj;
+
+    // 18. Trainer
+    const trMode = bytes[M_OFF.trainerData] & 7;
+    root.trainerData = {
+      mode: ETX_TRAINER_MODE_LUT[trMode] || 'OFF',
+      channelsStart: bytes[M_OFF.trainerData + 1],
+      channelsCount: dv.getInt8(M_OFF.trainerData + 2),
+      frameLength: dv.getInt8(M_OFF.trainerData + 3),
+      delay: signExtend(bytes[M_OFF.trainerData + 4] & 0x3F, 6),
+      pulsePol: (bytes[M_OFF.trainerData + 4] >> 6) & 1
+    };
+
+    // 19. Scripts
+    const scriptsData = {};
+    for (let s = 0; s < srcProf.numScripts; s++) {
+      const o = M_OFF.scriptsData + s * 24;
+      const sfile = readCStr(bytes, o, 6);
+      const sname = readZChar(bytes, o + 6, 6);
+      if (!sfile) continue;
+      const sc = { file: sfile, name: sname };
+      const inp = {};
+      for (let k = 0; k < 6; k++) {
+        const iv = dv.getInt16(o + 12 + k * 2, true);
+        if (iv !== 0) inp[String(k)] = { u: { value: iv } };
+      }
+      if (Object.keys(inp).length) sc.inputs = inp;
+      scriptsData[String(s)] = sc;
+    }
+    if (Object.keys(scriptsData).length) root.scriptsData = scriptsData;
+
+    // 20. Telemetry Sensors
+    const sensorsObj = {};
+    for (let i = 0; i < 60; i++) {
+      const o = M_OFF.telemetrySensors + i * 14;
+      const label = readZChar(bytes, o + 3, 4);
+      if (!label) continue;
+      const id = dv.getUint16(o, true);
+      const instance = bytes[o + 2];
+      const subId = bytes[o + 7];
+      const b8 = bytes[o + 8];
+      const b9 = bytes[o + 9];
+      const stype = b8 & 1;
+      const unit = (b8 >> 2) & 0x3F;
+      const prec = b9 & 3;
+      const autoOffset = (b9 >> 2) & 1;
+      const filter = (b9 >> 3) & 1;
+      const logs = (b9 >> 4) & 1;
+      const persistent = (b9 >> 5) & 1;
+      const onlyPositive = (b9 >> 6) & 1;
+      const sNode = {
+        type: stype === 0 ? 'TYPE_CUSTOM' : 'TYPE_CALCULATED'
+      };
+      const cfg = {};
+      if (stype === 0) {
+        sNode.id1 = { id };
+        sNode.subId = subId;
+        sNode.id2 = { instance };
+        cfg.custom = { ratio: dv.getUint16(o + 10, true), offset: dv.getInt16(o + 12, true) };
+      } else {
+        if (persistent) sNode.id1 = { persistentValue: dv.getInt32(o, true) };
+        sNode.id2 = { formula: ETX_SENSOR_FORMULAS[instance] || 'FORMULA_ADD' };
+        if (instance === 6) {
+          cfg.cell = { source: bytes[o + 10], index: bytes[o + 11] };
+        } else if (instance === 7 || instance === 5) {
+          cfg.consumption = { source: bytes[o + 10] };
+        } else if (instance === 8) {
+          cfg.dist = {};
+          if (bytes[o + 10]) cfg.dist.gps = bytes[o + 10];
+          if (bytes[o + 11]) cfg.dist.alt = bytes[o + 11];
+        } else {
+          const srcs = {};
+          for (let k = 0; k < 4; k++) {
+            const sv = dv.getInt8(o + 10 + k);
+            if (sv !== 0) srcs[String(k)] = { val: sv };
+          }
+          if (Object.keys(srcs).length) cfg.calc = { sources: srcs };
+        }
+      }
+      sNode.label = label;
+      sNode.unit = unit;
+      sNode.prec = prec;
+      sNode.autoOffset = autoOffset;
+      sNode.filter = filter;
+      sNode.logs = logs;
+      sNode.persistent = persistent;
+      sNode.onlyPositive = onlyPositive;
+      if (Object.keys(cfg).length) sNode.cfg = cfg;
+      sensorsObj[String(i)] = sNode;
+    }
+    if (Object.keys(sensorsObj).length) root.telemetrySensors = sensorsObj;
+
+    if (dstProf.hasToplcdTimer) {
+      root.toplcdTimer = srcProf.hasToplcdTimer ? bytes[M_OFF.toplcdTimer] : 0;
+    }
+    const regId = readCStr(bytes, M_OFF.modelRegistrationID, 8);
+    if (regId) root.modelRegistrationID = regId;
+
+    return toYaml(root) + '\n';
+  }
+
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) {
+      c ^= bytes[i];
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1));
+    }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildZip(files) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBytes = enc.encode(f.name);
+      const dataBytes = typeof f.content === 'string' ? enc.encode(f.content) : f.content;
+      const crc = crc32(dataBytes);
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const ldv = new DataView(lh.buffer);
+      ldv.setUint32(0, 0x04034b50, true);
+      ldv.setUint16(4, 20, true);
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, dataBytes.length, true);
+      ldv.setUint32(22, dataBytes.length, true);
+      ldv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+      localParts.push(lh, dataBytes);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014b50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, dataBytes.length, true);
+      cdv.setUint32(24, dataBytes.length, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centralParts.push(ch);
+
+      offset += lh.length + dataBytes.length;
+    }
+    const cdSize = centralParts.reduce((s, a) => s + a.length, 0);
+    const eocd = new Uint8Array(22);
+    const edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054b50, true);
+    edv.setUint16(8, files.length, true);
+    edv.setUint16(10, files.length, true);
+    edv.setUint32(12, cdSize, true);
+    edv.setUint32(16, offset, true);
+    return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+  }
+
+  function sanitizeModelFilename(name, slot) {
+    const clean = (name || '').replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    return `model${String(slot).padStart(2, '0')}${clean ? '_' + clean : ''}.yml`;
+  }
+
+  // =========================================================================
+  // UI Rendering
+  // =========================================================================
+
+  const state = {
+    filename: '',
+    parsed: null,
+    selected: null, // 'radio' or model slot number
+    sectionFilter: 'all',
+    showAllChannels: false,
+    search: ''
+  };
+
+  const $ = id => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function swBadge(sw) {
+    if (!sw || sw === '---') return '<span class="muted">---</span>';
+    const cls = sw.startsWith('!') ? 'badge-amber' : (sw.startsWith('L') ? 'badge-purple' : 'badge-blue');
+    return `<span class="badge ${cls}">${esc(sw)}</span>`;
+  }
+
+  function renderCurveSvg(c) {
+    const W = 220, H = 140, pad = 14;
+    const xMap = x => pad + ((x + 100) / 200) * (W - 2 * pad);
+    const yMap = y => H - pad - ((y + 100) / 200) * (H - 2 * pad);
+    const pts = c.xs.map((x, i) => `${xMap(x).toFixed(1)},${yMap(c.ys[i]).toFixed(1)}`).join(' ');
+    const dots = c.xs.map((x, i) =>
+      `<circle cx="${xMap(x).toFixed(1)}" cy="${yMap(c.ys[i]).toFixed(1)}" r="3" fill="#2563eb" />`
+    ).join('');
+    return `
+      <svg class="curve-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <line x1="${pad}" y1="${yMap(0)}" x2="${W - pad}" y2="${yMap(0)}" stroke="#cbd5e1" stroke-dasharray="3,3" />
+        <line x1="${xMap(0)}" y1="${pad}" x2="${xMap(0)}" y2="${H - pad}" stroke="#cbd5e1" stroke-dasharray="3,3" />
+        <line x1="${xMap(-100)}" y1="${yMap(-100)}" x2="${xMap(100)}" y2="${yMap(100)}" stroke="#e2e8f0" />
+        <polyline fill="none" stroke="#2563eb" stroke-width="2" points="${pts}" />
+        ${dots}
+      </svg>`;
+  }
+
+  function renderModelSectionsHtml(m, opts = {}) {
+    const filter = opts.filter || 'all';
+    const showAllCh = opts.showAllChannels || false;
+    const isPrintAll = !!opts.isPrintAll;
+    const show = sec => filter === 'all' || filter === sec;
+    const currSlot = state.parsed && state.parsed.radio ? state.parsed.radio.currModelSlot : -1;
+
+    const activeTimers = m.timers.filter(t => t.modeRaw !== 0 || t.start > 0 || t.name);
+    const visibleLimits = showAllCh ? m.limits : m.limits.filter(l => l.isModified);
+    const usedChannels = new Set(m.mixes.map(x => x.destCh));
+    const displayLimits = showAllCh ? m.limits : m.limits.filter(l => l.isModified || usedChannels.has(l.ch));
+
+    let html = `
+      <div class="model-header">
+        <div class="model-header-top">
+          <div class="model-title">
+            <span class="slot-pill">#${String(m.slot).padStart(2, '0')}</span>
+            <h2>${esc(m.displayName)}</h2>
+            ${m.slot === currSlot ? '<span class="badge badge-green">Aktives Modell</span>' : ''}
+            ${m.bitmap ? `<span class="badge">Bild: ${esc(m.bitmap)}</span>` : ''}
+          </div>
+          <div class="muted mono" style="font-size:12px">
+            EEPROM: ${m.compressedSize} B kompr. / 6614 B
+          </div>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-cell">
+            <div class="summary-label">Internes HF-Modul</div>
+            <div class="summary-value">${esc(m.modules[0].typeName)}</div>
+            <div class="muted" style="font-size:11.5px">${m.modules[0].type ? `${esc(m.modules[0].channels)} · RxID ${m.modules[0].rxId}` : 'Aus'}</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Externes HF-Modul</div>
+            <div class="summary-value">${esc(m.modules[1].typeName)}</div>
+            <div class="muted" style="font-size:11.5px">${m.modules[1].type ? `${esc(m.modules[1].channels)} · RxID ${m.modules[1].rxId}` : 'Aus'}</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Inputs / Mischer</div>
+            <div class="summary-value">${m.inputs.length} / ${m.mixes.length}</div>
+            <div class="muted" style="font-size:11.5px">${usedChannels.size} genutzte Kan\u00e4le</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Log. Schalter / SF</div>
+            <div class="summary-value">${m.logicalSwitches.length} / ${m.specialFunctions.length}</div>
+            <div class="muted" style="font-size:11.5px">${m.curves.length} Kurven · ${m.flightModes.length} Flugphasen</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Telemetrie</div>
+            <div class="summary-value">${m.telemetrySensors.length} Sensoren</div>
+            <div class="muted" style="font-size:11.5px">${esc(m.flags.telemetryProtocol)}</div>
+          </div>
+        </div>
+      </div>`;
+
+    if (!isPrintAll) {
+      const tabs = [
+        ['all', 'Alle Sektionen', null],
+        ['setup', 'Setup & Module', null],
+        ['inputs', 'Inputs', m.inputs.length],
+        ['mixes', 'Mischer', m.mixes.length],
+        ['outputs', 'Ausgaben', displayLimits.length],
+        ['fms', 'Flugphasen & GVars', m.flightModes.length],
+        ['curves', 'Kurven', m.curves.length],
+        ['ls', 'Log. Schalter', m.logicalSwitches.length],
+        ['sf', 'Spezialfunktionen', m.specialFunctions.length],
+        ['telem', 'Telemetrie', m.telemetrySensors.length]
+      ];
+      html += `<div class="section-tabs no-print">` + tabs.map(([id, label, cnt]) =>
+        `<button class="tab-pill ${filter === id ? 'active' : ''}" data-sec="${id}">${esc(label)}${cnt !== null ? `<span class="tab-count">${cnt}</span>` : ''}</button>`
+      ).join('') + `</div>`;
+    }
+
+    // --- SETUP & MODULES ---
+    if (show('setup')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Modell-Setup, HF-Module &amp; Timer</h3></div>
+          <div class="card-body">
+            <div class="kv-grid">
+              <div class="kv-box">
+                <h4>Allgemein &amp; Warnungen</h4>
+                <div class="kv-row"><span>Erweiterte Grenzen</span><span>${m.flags.extendedLimits ? 'Ein' : 'Aus'}</span></div>
+                <div class="kv-row"><span>Erweiterte Trimmung</span><span>${m.flags.extendedTrims ? 'Ein' : 'Aus'}</span></div>
+                <div class="kv-row"><span>Gas-Trimmung (Leerlauf)</span><span>${m.flags.thrTrim ? 'Ein' : 'Aus'}</span></div>
+                <div class="kv-row"><span>Gas invertiert</span><span>${m.flags.throttleReversed ? 'Ja' : 'Nein'}</span></div>
+                <div class="kv-row"><span>Gas-Warnung</span><span>${m.flags.disableThrottleWarning ? 'Aus' : 'Ein'}</span></div>
+                <div class="kv-row"><span>Globale Funktionen</span><span>${m.flags.noGlobalFunctions ? 'Deaktiviert' : 'Aktiv'}</span></div>
+                <div class="kv-row"><span>Schalter-Warnungen</span><span>${m.switchWarnings.length ? esc(m.switchWarnings.join(', ')) : 'Keine'}</span></div>
+              </div>
+              <div class="kv-box">
+                <h4>HF-Module &amp; Lehrer/Sch\u00fcler</h4>
+                ${m.modules.map(mod => `
+                  <div class="kv-row"><span>${esc(mod.label)}</span><span>${esc(mod.typeName)}</span></div>
+                  ${mod.type ? `<div class="kv-row"><span>&nbsp;&nbsp;Kan\u00e4le / RxID / Failsafe</span><span>${esc(mod.channels)} · #${mod.rxId} · ${esc(mod.failsafe)}</span></div>` : ''}
+                `).join('')}
+                <div class="kv-row"><span>Lehrer/Sch\u00fcler</span><span>${esc(m.trainer.mode)}</span></div>
+                <div class="kv-row"><span>Telemetrie-Protokoll</span><span>${esc(m.flags.telemetryProtocol)}</span></div>
+              </div>
+              <div class="kv-box">
+                <h4>Timer (${activeTimers.length} konfiguriert)</h4>
+                ${activeTimers.length ? activeTimers.map(t => `
+                  <div class="kv-row"><span>Timer ${t.index}${t.name ? ' (' + esc(t.name) + ')' : ''}</span><span>${esc(t.mode)} · ${esc(t.startStr)}</span></div>
+                  <div class="kv-row"><span>&nbsp;&nbsp;Countdown / Persistenz</span><span>${esc(t.countdownBeep)} · ${esc(t.persistent)}</span></div>
+                `).join('') : '<div class="muted" style="font-size:12.5px">Keine Timer konfiguriert</div>'}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // --- INPUTS ---
+    if (show('inputs') && (m.inputs.length > 0 || filter === 'inputs')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Inputs (${m.inputs.length})</h3></div>
+          <div class="card-body no-pad">
+            ${m.inputs.length ? `
+              <table>
+                <thead><tr>
+                  <th>Input</th><th>Quelle</th><th class="num">Gewicht</th><th class="num">Offset</th>
+                  <th>Kurve / Expo</th><th>Schalter</th><th>Flugphasen</th><th>Modus</th><th>Trimm</th><th>Name</th>
+                </tr></thead>
+                <tbody>
+                  ${m.inputs.map((inp, idx) => {
+                    const isFirst = idx === 0 || m.inputs[idx - 1].chn !== inp.chn;
+                    return `<tr class="${isFirst ? 'group-first' : ''}">
+                      <td class="mono"><strong>I${inp.chn}</strong>${inp.inputName ? ` <span class="muted">${esc(inp.inputName)}</span>` : ''}</td>
+                      <td class="mono">${esc(inp.src)}</td>
+                      <td class="num">${esc(inp.weight)}</td>
+                      <td class="num">${esc(inp.offset)}</td>
+                      <td class="mono">${esc(inp.curve)}</td>
+                      <td>${swBadge(inp.swtch)}</td>
+                      <td class="mono">${esc(inp.flightModes)}</td>
+                      <td>${esc(inp.mode)}</td>
+                      <td>${esc(inp.trim)}</td>
+                      <td>${esc(inp.name)}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine Inputs definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- MIXERS ---
+    if (show('mixes') && (m.mixes.length > 0 || filter === 'mixes')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Mischer (${m.mixes.length})</h3></div>
+          <div class="card-body no-pad">
+            ${m.mixes.length ? `
+              <table>
+                <thead><tr>
+                  <th>Kanal</th><th>Op</th><th class="num">Gewicht</th><th>Quelle</th><th class="num">Offset</th>
+                  <th>Kurve / Diff</th><th>Schalter</th><th>Flugphasen</th><th>Delay / Slow</th><th>Name</th>
+                </tr></thead>
+                <tbody>
+                  ${m.mixes.map((mx, idx) => {
+                    const isFirst = idx === 0 || m.mixes[idx - 1].destCh !== mx.destCh;
+                    const opCls = mx.mltpx === ':=' ? 'badge-red' : (mx.mltpx === '*=' ? 'badge-amber' : '');
+                    const timing = [
+                      (mx.delayUp || mx.delayDown) ? `D:${mx.delayUp || '0'}/${mx.delayDown || '0'}` : '',
+                      (mx.speedUp || mx.speedDown) ? `S:${mx.speedUp || '0'}/${mx.speedDown || '0'}` : ''
+                    ].filter(Boolean).join(' ');
+                    return `<tr class="${isFirst ? 'group-first' : ''}">
+                      <td class="mono"><strong>CH${mx.destCh}</strong>${mx.chName ? ` <span class="muted">${esc(mx.chName)}</span>` : ''}</td>
+                      <td><span class="badge ${opCls}">${esc(mx.mltpx)}</span></td>
+                      <td class="num"><strong>${esc(mx.weight)}</strong></td>
+                      <td class="mono">${esc(mx.src)}</td>
+                      <td class="num">${esc(mx.offset)}</td>
+                      <td class="mono">${esc(mx.curve)}</td>
+                      <td>${swBadge(mx.swtch)}</td>
+                      <td class="mono">${esc(mx.flightModes)}</td>
+                      <td class="mono">${esc(timing || '---')}</td>
+                      <td>${esc(mx.name)}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine Mischer definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- OUTPUTS / SERVOS ---
+    if (show('outputs') && (displayLimits.length > 0 || filter === 'outputs')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Ausgaben / Servos (${displayLimits.length} von 32 Kan\u00e4len)</h3>
+            ${!isPrintAll ? `<button class="btn btn-sm no-print" id="btnToggleChannels">${showAllCh ? 'Nur genutzte Kan\u00e4le' : 'Alle 32 Kan\u00e4le anzeigen'}</button>` : ''}
+          </div>
+          <div class="card-body no-pad">
+            <table>
+              <thead><tr>
+                <th>Kanal</th><th>Name</th><th class="num">Subtrim</th><th class="num">Min</th><th class="num">Max</th>
+                <th>Richtung</th><th class="num">Mitte (us)</th><th>Kurve</th><th>Symm.</th><th>Failsafe</th>
+              </tr></thead>
+              <tbody>
+                ${displayLimits.map(l => `
+                  <tr>
+                    <td class="mono"><strong>CH${l.ch}</strong></td>
+                    <td>${esc(l.name) || '<span class="muted">---</span>'}</td>
+                    <td class="num">${esc(l.offset)}</td>
+                    <td class="num">${esc(l.min)}</td>
+                    <td class="num">${esc(l.max)}</td>
+                    <td>${l.revert ? '<span class="badge badge-amber">INV</span>' : '<span class="badge">NOR</span>'}</td>
+                    <td class="num">${l.ppmCenter}${l.ppmCenterDelta ? ` (${l.ppmCenterDelta > 0 ? '+' : ''}${l.ppmCenterDelta})` : ''}</td>
+                    <td class="mono">${esc(l.curve)}</td>
+                    <td>${l.symetrical ? 'Ja' : 'Nein'}</td>
+                    <td class="mono">${esc(l.failsafe)}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    // --- FLIGHT MODES & GVARS ---
+    if (show('fms') && (m.flightModes.length > 1 || m.gvarDefs.length > 0 || filter === 'fms')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Flugphasen (${m.flightModes.length}) &amp; Globale Variablen (${m.gvarDefs.length})</h3></div>
+          <div class="card-body no-pad">
+            <table>
+              <thead><tr>
+                <th>Phase</th><th>Name</th><th>Schalter</th><th>Trims (R / E / T / A)</th>
+                <th class="num">Fade In</th><th class="num">Fade Out</th>
+                ${m.gvarDefs.map(g => `<th class="num">${esc(g.id)}${g.name ? ':' + esc(g.name) : ''}</th>`).join('')}
+              </tr></thead>
+              <tbody>
+                ${m.flightModes.map(fm => `
+                  <tr>
+                    <td class="mono"><strong>${esc(fm.id)}</strong></td>
+                    <td>${esc(fm.name) || '<span class="muted">---</span>'}</td>
+                    <td>${fm.index === 0 ? '<span class="badge badge-green">Standard</span>' : swBadge(fm.swtch)}</td>
+                    <td class="mono">${esc(fm.trims.join(' / '))}</td>
+                    <td class="num">${esc(fm.fadeIn)}</td>
+                    <td class="num">${esc(fm.fadeOut)}</td>
+                    ${m.gvarDefs.map(g => {
+                      const gi = parseInt(g.id.slice(2), 10) - 1;
+                      return `<td class="num">${esc(fm.gvars[gi])}</td>`;
+                    }).join('')}
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    // --- CURVES ---
+    if (show('curves') && (m.curves.length > 0 || filter === 'curves')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Kurven (${m.curves.length})</h3></div>
+          <div class="card-body">
+            ${m.curves.length ? `
+              <div class="curves-grid">
+                ${m.curves.map(c => `
+                  <div class="curve-card">
+                    <div class="curve-card-title">
+                      <span class="mono">CV${c.index}${c.name ? ' — ' + esc(c.name) : ''}</span>
+                      <span class="badge">${c.nPts} Pkt${c.smooth ? ' · Glatt' : ''}</span>
+                    </div>
+                    ${renderCurveSvg(c)}
+                    <div class="curve-pts">Y: ${c.ys.join(', ')}</div>
+                  </div>`).join('')}
+              </div>` : '<div class="empty-note">Keine Kurven definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- LOGICAL SWITCHES ---
+    if (show('ls') && (m.logicalSwitches.length > 0 || filter === 'ls')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Logische Schalter (${m.logicalSwitches.length})</h3></div>
+          <div class="card-body no-pad">
+            ${m.logicalSwitches.length ? `
+              <table>
+                <thead><tr>
+                  <th>Schalter</th><th>Funktion</th><th>V1</th><th>V2</th><th>UND-Schalter</th><th class="num">Dauer</th><th class="num">Verz\u00f6g.</th>
+                </tr></thead>
+                <tbody>
+                  ${m.logicalSwitches.map(ls => `
+                    <tr>
+                      <td><span class="badge badge-purple">${esc(ls.id)}</span></td>
+                      <td class="mono"><strong>${esc(ls.funcName)}</strong></td>
+                      <td class="mono">${esc(ls.v1)}</td>
+                      <td class="mono">${esc(ls.v2)}</td>
+                      <td>${swBadge(ls.andsw)}</td>
+                      <td class="num">${esc(ls.duration)}</td>
+                      <td class="num">${esc(ls.delay)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine logischen Schalter definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- SPECIAL FUNCTIONS ---
+    if (show('sf') && (m.specialFunctions.length > 0 || filter === 'sf')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Spezialfunktionen (${m.specialFunctions.length})</h3></div>
+          <div class="card-body no-pad">
+            ${m.specialFunctions.length ? `
+              <table>
+                <thead><tr><th>#</th><th>Schalter</th><th>Funktion</th><th>Parameter</th><th>Status / Wiederh.</th></tr></thead>
+                <tbody>
+                  ${m.specialFunctions.map(sf => `
+                    <tr>
+                      <td class="mono">SF${sf.index}</td>
+                      <td>${swBadge(sf.swtch)}</td>
+                      <td><strong>${esc(sf.funcName)}</strong></td>
+                      <td class="mono">${esc(sf.detail)}</td>
+                      <td><span class="badge ${sf.isEnabled ? 'badge-green' : ''}">${esc(sf.status)}</span></td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine Spezialfunktionen definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- TELEMETRY ---
+    if (show('telem') && (m.telemetrySensors.length > 0 || m.telemetryScreens.length > 0 || filter === 'telem')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Telemetrie (${m.telemetrySensors.length} Sensoren)</h3>
+            <span class="muted mono" style="font-size:12px">
+              RSSI-Alarm: ${m.rssi.disabled ? 'Aus' : `Warn ${m.rssi.warn} dB / Krit ${m.rssi.crit} dB`} · Vario: ${esc(m.varioSensor)}
+            </span>
+          </div>
+          <div class="card-body no-pad">
+            ${m.telemetrySensors.length ? `
+              <table>
+                <thead><tr><th>#</th><th>Name</th><th>Typ</th><th>Einheit</th><th>Details / Formel</th><th>Optionen</th></tr></thead>
+                <tbody>
+                  ${m.telemetrySensors.map(ts => {
+                    const opts = [
+                      ts.logs ? 'Log' : '',
+                      ts.persistent ? 'Persist' : '',
+                      ts.filter ? 'Filter' : '',
+                      ts.autoOffset ? 'AutoOfs' : ''
+                    ].filter(Boolean).join(', ');
+                    return `<tr>
+                      <td class="mono">${ts.index}</td>
+                      <td class="mono"><strong>${esc(ts.label)}</strong></td>
+                      <td><span class="badge ${ts.type === 'Berechnet' ? 'badge-purple' : ''}">${esc(ts.type)}</span></td>
+                      <td class="mono">${esc(ts.unit || '---')}</td>
+                      <td class="mono">${esc(ts.detail)}</td>
+                      <td class="muted">${esc(opts || '---')}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine Telemetrie-Sensoren konfiguriert.</div>'}
+          </div>
+          ${m.telemetryScreens.length ? `
+            <div class="card-body" style="border-top:1px solid var(--border)">
+              <div class="kv-grid">
+                ${m.telemetryScreens.map(sc => `
+                  <div class="kv-box">
+                    <h4>Telemetrie-Screen ${sc.index} (${esc(sc.type)})</h4>
+                    ${sc.rows.length ? sc.rows.map(r => `<div class="mono" style="font-size:12px;padding:2px 0">${esc(r)}</div>`).join('') : '<div class="muted">Leer</div>'}
+                  </div>`).join('')}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    return html;
+  }
+
+  function renderRadioView(r) {
+    return `
+      <div class="model-header">
+        <div class="model-title">
+          <span class="slot-pill">X9E</span>
+          <h2>Sendereinstellungen (FrSky Taranis X9E)</h2>
+          <span class="badge badge-blue">EEPROM v${r.version}</span>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-cell"><div class="summary-label">Kn\u00fcppel-Modus</div><div class="summary-value">Mode ${r.stickMode}</div></div>
+          <div class="summary-cell"><div class="summary-label">Sprache (TTS)</div><div class="summary-value">${esc(r.ttsLanguage.toUpperCase())}</div></div>
+          <div class="summary-cell"><div class="summary-label">Bluetooth-Name</div><div class="summary-value">${esc(r.bluetoothName || '---')}</div></div>
+          <div class="summary-cell"><div class="summary-label">Akku-Warnung</div><div class="summary-value">${esc(r.vBatWarn)}</div></div>
+          <div class="summary-cell"><div class="summary-label">Betriebszeit</div><div class="summary-value">${esc(r.globalTimer)}</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Allgemeine Einstellungen</h3></div>
+        <div class="card-body">
+          <div class="kv-grid">
+            <div class="kv-box">
+              <h4>Display &amp; Audio</h4>
+              <div class="kv-row"><span>Kontrast</span><span>${r.contrast}</span></div>
+              <div class="kv-row"><span>Beleuchtung</span><span>${esc(r.backlightMode)} (${r.lightAutoOff}s)</span></div>
+              <div class="kv-row"><span>Piep-Modus</span><span>${esc(r.beepMode)}</span></div>
+              <div class="kv-row"><span>Lautst\u00e4rke</span><span>${r.speakerVolume}</span></div>
+            </div>
+            <div class="kv-box">
+              <h4>Akku &amp; System</h4>
+              <div class="kv-row"><span>Akku-Bereich</span><span>${esc(r.vBatMin)} – ${esc(r.vBatMax)}</span></div>
+              <div class="kv-row"><span>Akku-Warnung</span><span>${esc(r.vBatWarn)}</span></div>
+              <div class="kv-row"><span>Inaktivit\u00e4ts-Alarm</span><span>${r.inactivityTimer ? r.inactivityTimer + ' min' : 'Aus'}</span></div>
+              <div class="kv-row"><span>Zeitzone</span><span>UTC${r.timezone >= 0 ? '+' : ''}${r.timezone}</span></div>
+              <div class="kv-row"><span>Aktives Modell</span><span>Slot #${String(r.currModelSlot).padStart(2, '0')}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Globale Spezialfunktionen (${r.globalFunctions.length})</h3></div>
+        <div class="card-body no-pad">
+          ${r.globalFunctions.length ? `
+            <table>
+              <thead><tr><th>#</th><th>Schalter</th><th>Funktion</th><th>Parameter</th><th>Status</th></tr></thead>
+              <tbody>
+                ${r.globalFunctions.map(sf => `
+                  <tr>
+                    <td class="mono">GF${sf.index}</td>
+                    <td>${swBadge(sf.swtch)}</td>
+                    <td><strong>${esc(sf.funcName)}</strong></td>
+                    <td class="mono">${esc(sf.detail)}</td>
+                    <td><span class="badge ${sf.isEnabled ? 'badge-green' : ''}">${esc(sf.status)}</span></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>` : '<div class="empty-note">Keine globalen Spezialfunktionen konfiguriert.</div>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Hardware-Konfiguration (Schalter, Potis, Schieber)</h3></div>
+        <div class="card-body">
+          <div class="kv-grid">
+            <div class="kv-box">
+              <h4>Schalter (SA–SI)</h4>
+              ${r.switchConfig.slice(0, 9).map(s => `<div class="kv-row"><span>${s.id}${s.customName ? ' (' + esc(s.customName) + ')' : ''}</span><span>${esc(s.type)}</span></div>`).join('')}
+            </div>
+            <div class="kv-box">
+              <h4>Schalter (SJ–SR)</h4>
+              ${r.switchConfig.slice(9).map(s => `<div class="kv-row"><span>${s.id}${s.customName ? ' (' + esc(s.customName) + ')' : ''}</span><span>${esc(s.type)}</span></div>`).join('')}
+            </div>
+            <div class="kv-box">
+              <h4>Potis &amp; Schieber</h4>
+              ${r.potsConfig.map(p => `<div class="kv-row"><span>${p.id}${p.customName ? ' (' + esc(p.customName) + ')' : ''}</span><span>${esc(p.type)}</span></div>`).join('')}
+              ${r.slidersConfig.map(s => `<div class="kv-row"><span>${s.id}${s.customName ? ' (' + esc(s.customName) + ')' : ''}</span><span>${esc(s.type)}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderSidebar() {
+    if (!state.parsed) return;
+    const { radio, models } = state.parsed;
+    const q = state.search.trim().toLowerCase();
+    const filtered = models.filter(m =>
+      !q || m.displayName.toLowerCase().includes(q) || String(m.slot).includes(q)
+    );
+    $('modelCountLabel').textContent = `${models.length} Modelle belegt`;
+    $('eepromVerLabel').textContent = radio ? `EEPROM v${radio.version}` : 'Einzelmodell';
+
+    let html = '';
+    if (radio) {
+      html += `
+        <button class="nav-item ${state.selected === 'radio' ? 'active' : ''}" data-select="radio">
+          <div class="nav-item-top">
+            <span class="nav-slot">TX</span>
+            <span class="nav-name">Sendereinstellungen</span>
+          </div>
+          <div class="nav-stats">
+            <span>Mode ${radio.stickMode}</span>
+            <span>${radio.globalFunctions.length} Glob. Funkt.</span>
+          </div>
+        </button>
+        <div class="nav-divider"></div>`;
+    }
+
+    html += filtered.map(m => {
+      const isCurr = radio && m.slot === radio.currModelSlot;
+      return `
+        <button class="nav-item ${state.selected === m.slot ? 'active' : ''}" data-select="${m.slot}">
+          <div class="nav-item-top">
+            <span class="nav-slot">#${String(m.slot).padStart(2, '0')}</span>
+            <span class="nav-name">${esc(m.displayName)}</span>
+            ${isCurr ? '<span class="badge badge-green" style="font-size:10px;padding:0 5px">Aktiv</span>' : ''}
+          </div>
+          <div class="nav-stats">
+            <span>${m.mixes.length} Mix</span>
+            <span>${m.inputs.length} In</span>
+            ${m.logicalSwitches.length ? `<span>${m.logicalSwitches.length} LS</span>` : ''}
+            ${m.telemetrySensors.length ? `<span>${m.telemetrySensors.length} Tel</span>` : ''}
+          </div>
+        </button>`;
+    }).join('');
+
+    if (!filtered.length) html += '<div class="empty-note">Kein Modell gefunden.</div>';
+    $('modelList').innerHTML = html;
+
+    $('modelList').querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.select;
+        state.selected = val === 'radio' ? 'radio' : parseInt(val, 10);
+        state.sectionFilter = 'all';
+        state.showAllChannels = false;
+        renderAll();
+      });
+    });
+  }
+
+  function renderMain() {
+    if (!state.parsed) return;
+    const view = $('mainView');
+    if (state.selected === 'radio' && state.parsed.radio) {
+      view.innerHTML = renderRadioView(state.parsed.radio);
+      return;
+    }
+    const model = state.parsed.models.find(m => m.slot === state.selected) || state.parsed.models[0];
+    if (!model) {
+      view.innerHTML = '<div class="empty-note">Keine Modelle in dieser Datei gefunden.</div>';
+      return;
+    }
+    view.innerHTML = renderModelSectionsHtml(model, {
+      filter: state.sectionFilter,
+      showAllChannels: state.showAllChannels
+    });
+
+    view.querySelectorAll('.tab-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.sectionFilter = btn.dataset.sec;
+        renderMain();
+      });
+    });
+    const toggleBtn = $('btnToggleChannels');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        state.showAllChannels = !state.showAllChannels;
+        renderMain();
+      });
+    }
+  }
+
+  function renderAll() {
+    renderSidebar();
+    renderMain();
+  }
+
+  function showError(msg) {
+    const box = $('errorBox');
+    if (!msg) { box.style.display = 'none'; box.textContent = ''; return; }
+    box.textContent = msg;
+    box.style.display = 'block';
+  }
+
+  function applyParsed(parsed, label) {
+    state.filename = label;
+    state.parsed = parsed;
+    state.search = '';
+    state.sectionFilter = 'all';
+    state.showAllChannels = false;
+    $('searchInput').value = '';
+
+    // Select active model if present, else first model
+    const currSlot = parsed.radio ? parsed.radio.currModelSlot : null;
+    const hasCurr = parsed.models.some(m => m.slot === currSlot);
+    state.selected = hasCurr ? currSlot : (parsed.models[0] ? parsed.models[0].slot : 'radio');
+
+    $('emptyState').style.display = 'none';
+    $('sidebar').style.display = 'flex';
+    $('mainView').style.display = 'block';
+    $('fileBadge').style.display = 'inline-flex';
+    $('fileBadge').textContent = label;
+    $('btnPrintOne').disabled = false;
+    $('btnPrintAll').disabled = parsed.models.length === 0;
+    $('btnExportYaml').disabled = parsed.models.length === 0;
+    $('btnExportYamlAll').disabled = parsed.models.length === 0;
+    $('btnExportJson').disabled = false;
+
+    renderAll();
+  }
+
+  function parseAnyBuffer(arrayBuffer, slot = 1) {
+    const buf = new Uint8Array(arrayBuffer);
+    if (isOtxSingleModel(buf)) {
+      return { radio: null, models: [parseOtxSingleModel(buf, slot)], eefs: null };
+    }
+    if (buf.length === 9736) {
+      return { radio: null, models: [parseModelData(buf, slot, 9736, 'tx16s')], eefs: null };
+    }
+    if (buf.length === 6614) {
+      return { radio: null, models: [parseModelData(buf, slot, 6614, 'x9e')], eefs: null };
+    }
+    if (buf.length >= 256 && buf[0] === 5 && buf[5] === 64) {
+      return parseEeFs(buf);
+    }
+    throw new Error(`Unbekanntes Dateiformat (${buf.length} Bytes). Erwartet: FrSky X9E Backup (32 KB / otx5 / 6614 B) oder RadioMaster TX16S Modell (otx8 / 9736 B).`);
+  }
+
+  function loadBuffer(arrayBuffer, filename) {
+    showError('');
+    try {
+      const parsed = parseAnyBuffer(arrayBuffer, 1);
+      applyParsed(parsed, filename);
+    } catch (err) {
+      showError('Fehler beim Laden: ' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  function handleFiles(fileList, opts = {}) {
+    let files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    const fromFolder = !!opts.fromFolder || files.some(f => f.webkitRelativePath && f.webkitRelativePath.includes('/'));
+    if (fromFolder) {
+      files = files
+        .filter(f => /\.(bin|eepe)$/i.test(f.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+      if (!files.length) {
+        showError('Im ausgew\u00e4hlten Ordner wurden keine .bin- oder .eepe-Dateien gefunden.');
+        return;
+      }
+    }
+
+    if (files.length === 1 && !fromFolder) {
+      const reader = new FileReader();
+      reader.onload = () => loadBuffer(reader.result, files[0].name);
+      reader.onerror = () => showError('Datei konnte nicht gelesen werden.');
+      reader.readAsArrayBuffer(files[0]);
+      return;
+    }
+
+    showError('');
+    const folderName = opts.folderName || (fromFolder && files[0].webkitRelativePath
+      ? files[0].webkitRelativePath.split('/')[0]
+      : '');
+    Promise.all(files.map(f => f.arrayBuffer().then(ab => ({ name: f.name, ab }))))
+      .then(items => {
+        const models = [];
+        let radio = null;
+        let nextSlot = 1;
+        let skipped = 0;
+        let lastErr = '';
+        for (const it of items) {
+          try {
+            const p = parseAnyBuffer(it.ab, nextSlot);
+            if (p.radio && !radio) radio = p.radio;
+            for (const m of p.models) {
+              m.slot = nextSlot++;
+              models.push(m);
+            }
+          } catch (e) {
+            skipped++;
+            lastErr = e && e.message ? e.message : String(e);
+          }
+        }
+        if (!models.length && !radio) {
+          showError(`Keine g\u00fcltigen OpenTX-X9E-Modelldaten gefunden${lastErr ? ': ' + lastErr : '.'}`);
+          return;
+        }
+        const label = fromFolder
+          ? `Ordner ${folderName ? '"' + folderName + '" ' : ''}(${models.length} ${models.length === 1 ? 'Modell' : 'Modelle'})`
+          : `${files.length} Dateien (${models.length} ${models.length === 1 ? 'Modell' : 'Modelle'})`;
+        applyParsed({ radio, models, eefs: null }, label);
+        if (skipped > 0) {
+          showError(`Hinweis: ${skipped} nicht unterst\u00fctzte Datei(en) im Ordner wurden \u00fcbersprungen.`);
+        }
+      })
+      .catch(err => showError('Fehler beim Laden: ' + (err && err.message ? err.message : String(err))));
+  }
+
+  function readEntriesRecursive(entry) {
+    return new Promise(resolve => {
+      if (entry.isFile) {
+        entry.file(f => resolve([f]), () => resolve([]));
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const all = [];
+        const readBatch = () => {
+          reader.readEntries(entries => {
+            if (!entries.length) {
+              Promise.all(all.map(readEntriesRecursive)).then(nested => resolve(nested.flat()));
+            } else {
+              all.push(...entries);
+              readBatch();
+            }
+          }, () => resolve([]));
+        };
+        readBatch();
+      } else {
+        resolve([]);
+      }
+    });
+  }
+
+  // --- Event wiring ---
+
+  let loadMode = 'file'; // 'file' | 'folder'
+  let radioProfile = 'x9e'; // 'x9e' | 'tx16s' (used for UI labels & EdgeTX YAML target)
+
+  function setRadioProfile(key) {
+    radioProfile = key === 'tx16s' ? 'tx16s' : 'x9e';
+    const label = PROFILES[radioProfile].label;
+    document.querySelectorAll('[data-radio-profile]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.radioProfile === radioProfile);
+    });
+    $('btnExportYaml').textContent = `EdgeTX YAML (${radioProfile === 'tx16s' ? 'TX16S' : 'X9E'})`;
+    $('btnExportYaml').title = `Aktuelles Modell als EdgeTX 2.12.6 YAML f\u00fcr ${label} exportieren`;
+    $('btnExportYamlAll').title = `Alle Modelle als EdgeTX-2.12.6-ZIP f\u00fcr ${label} exportieren`;
+  }
+
+  document.querySelectorAll('[data-radio-profile]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      setRadioProfile(btn.dataset.radioProfile);
+    });
+  });
+
+  function setLoadMode(mode) {
+    loadMode = mode === 'folder' ? 'folder' : 'file';
+    const isFolder = loadMode === 'folder';
+    document.querySelectorAll('[data-load-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.loadMode === loadMode);
+    });
+    $('btnLoad').textContent = isFolder ? 'Ordner laden' : 'Datei laden (.bin)';
+    $('btnDropLoad').textContent = isFolder ? 'Ordner ausw\u00e4hlen' : 'Datei ausw\u00e4hlen';
+  }
+
+  function triggerLoadPicker() {
+    if (loadMode === 'folder') $('folderInput').click();
+    else $('fileInput').click();
+  }
+
+  document.querySelectorAll('[data-load-mode]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      setLoadMode(btn.dataset.loadMode);
+    });
+  });
+
+  $('btnLoad').addEventListener('click', triggerLoadPicker);
+  $('btnDropLoad').addEventListener('click', e => { e.stopPropagation(); triggerLoadPicker(); });
+  $('dropzone').addEventListener('click', triggerLoadPicker);
+  $('fileInput').addEventListener('change', e => {
+    if (e.target.files && e.target.files.length) handleFiles(e.target.files, { fromFolder: false });
+    e.target.value = '';
+  });
+  $('folderInput').addEventListener('change', e => {
+    if (e.target.files && e.target.files.length) handleFiles(e.target.files, { fromFolder: true });
+    e.target.value = '';
+  });
+
+  $('searchInput').addEventListener('input', e => {
+    state.search = e.target.value;
+    renderSidebar();
+  });
+
+  $('btnPrintOne').addEventListener('click', () => {
+    const prevFilter = state.sectionFilter;
+    state.sectionFilter = 'all';
+    renderMain();
+    document.body.classList.remove('printing-all');
+    window.print();
+    state.sectionFilter = prevFilter;
+    renderMain();
+  });
+
+  $('btnPrintAll').addEventListener('click', () => {
+    if (!state.parsed) return;
+    $('printAllContainer').innerHTML = state.parsed.models.map(m =>
+      `<div class="print-model-page">${renderModelSectionsHtml(m, { filter: 'all', isPrintAll: true })}</div>`
+    ).join('');
+    document.body.classList.add('printing-all');
+    window.print();
+    setTimeout(() => {
+      document.body.classList.remove('printing-all');
+      $('printAllContainer').innerHTML = '';
+    }, 500);
+  });
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $('btnExportYaml').addEventListener('click', () => {
+    if (!state.parsed || !state.parsed.models.length) return;
+    const model = state.parsed.models.find(m => m.slot === state.selected) || state.parsed.models[0];
+    const raw = modelRawBytes.get(model);
+    if (!raw) return;
+    const yml = modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile);
+    downloadBlob(new Blob([yml], { type: 'text/yaml;charset=utf-8' }), sanitizeModelFilename(model.name, model.slot));
+  });
+
+  $('btnExportYamlAll').addEventListener('click', () => {
+    if (!state.parsed || !state.parsed.models.length) return;
+    const entries = state.parsed.models.map((m, idx) => {
+      const raw = modelRawBytes.get(m);
+      const fname = `MODELS/model${String(idx + 1).padStart(2, '0')}.yml`;
+      return { name: fname, content: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile) };
+    });
+    const zipBlob = buildZip(entries);
+    const base = (state.filename.replace(/\.[^.]+$/, '') || 'opentx') + `-edgetx-${radioProfile}-models.zip`;
+    downloadBlob(zipBlob, base);
+  });
+
+  $('btnExportJson').addEventListener('click', () => {
+    if (!state.parsed) return;
+    downloadBlob(
+      new Blob([JSON.stringify(state.parsed, null, 2)], { type: 'application/json' }),
+      (state.filename.replace(/\.[^.]+$/, '') || 'opentx-x9e') + '.json'
+    );
+  });
+
+  // Drag & drop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', e => {
+    e.preventDefault();
+    dragDepth++;
+    $('dragOverlay').classList.add('visible');
+  });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('dragleave', e => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) $('dragOverlay').classList.remove('visible');
+  });
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0;
+    $('dragOverlay').classList.remove('visible');
+    const items = e.dataTransfer && e.dataTransfer.items ? Array.from(e.dataTransfer.items) : [];
+    const entries = items.map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    const hasDir = entries.some(en => en.isDirectory);
+    if (hasDir) {
+      const dirName = entries.find(en => en.isDirectory).name;
+      Promise.all(entries.map(readEntriesRecursive)).then(nested => {
+        handleFiles(nested.flat(), { fromFolder: true, folderName: dirName });
+      });
+    } else if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      handleFiles(e.dataTransfer.files, { fromFolder: false });
+    }
+  });
+
+  setRadioProfile('x9e');
+
+  // Expose helpers for automated testing if needed
+  window.__opentxLoadBuffer = loadBuffer;
+  window.__opentxSetRadioProfile = setRadioProfile;
+  window.__opentxExportAllYaml = (targetKey = radioProfile) => {
+    if (!state.parsed) return [];
+    return state.parsed.models.map(m => {
+      const raw = modelRawBytes.get(m);
+      return {
+        slot: m.slot,
+        name: m.name,
+        srcProfile: raw.profileKey,
+        targetProfile: targetKey,
+        filename: sanitizeModelFilename(m.name, m.slot),
+        yaml: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, targetKey)
+      };
+    });
+  };
+})();
+</script>
+</body>
+</html>
