@@ -1714,7 +1714,7 @@
   const ETX_SWASH_TYPES = ['TYPE_NONE', 'TYPE_120', 'TYPE_120X', 'TYPE_140', 'TYPE_90'];
   const ETX_POTS_WARN_MODES = ['WARN_OFF', 'WARN_MANUAL', 'WARN_AUTO'];
 
-  function etxSwitch(v, srcProf = PROFILES.x9e, dstProf = srcProf) {
+  function etxSwitch(v, srcProf = PROFILES.x9e, dstProf = srcProf, unmappedOut = null) {
     if (!v) return 'NONE';
     const inv = v < 0;
     const a = Math.abs(v);
@@ -1731,7 +1731,10 @@
     let s;
     if (a <= swEnd) {
       const swIdx = Math.floor((a - 1) / 3);
-      if (swIdx >= dstProf.swLetters.length) return 'NONE';
+      if (swIdx >= dstProf.swLetters.length) {
+        if (unmappedOut) unmappedOut.add('S' + srcProf.swLetters[swIdx]);
+        return 'OFF';
+      }
       s = 'S' + srcProf.swLetters[swIdx] + ((a - 1) % 3);
     } else if (a <= xpotEnd) {
       const p = a - swEnd - 1;
@@ -1918,12 +1921,12 @@
     return lines.join('\n');
   }
 
-  function modelBytesToEdgeTxYaml(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey) {
+  function modelBytesToEdgeTxYaml(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey, unmappedOut = null) {
     const srcProf = PROFILES[srcProfileKey] || PROFILES.x9e;
     const dstProf = PROFILES[targetProfileKey] || srcProf;
     const M_OFF = srcProf.M_OFF;
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const sw = v => etxSwitch(v, srcProf, dstProf);
+    const sw = v => etxSwitch(v, srcProf, dstProf, unmappedOut);
     const src = v => etxSource(v, srcProf, dstProf);
     const root = { semver: ETX_SEMVER };
 
@@ -3441,20 +3444,28 @@
     const model = state.parsed.models.find(m => m.slot === state.selected) || state.parsed.models[0];
     const raw = modelRawBytes.get(model);
     if (!raw) return;
-    const yml = modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile);
+    const unmapped = new Set();
+    const yml = modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile, unmapped);
     downloadBlob(new Blob([yml], { type: 'text/yaml;charset=utf-8' }), sanitizeModelFilename(model.name, model.slot));
+    if (unmapped.size) {
+      showError(`Hinweis: Schalter ${Array.from(unmapped).sort().join(', ')} existieren auf ${PROFILES[radioProfile].label} nicht und wurden sicherheitshalber auf OFF gesetzt — bitte in EdgeTX neu zuweisen.`);
+    }
   });
 
   $('btnExportYamlAll').addEventListener('click', () => {
     if (!state.parsed || !state.parsed.models.length) return;
+    const unmapped = new Set();
     const entries = state.parsed.models.map((m, idx) => {
       const raw = modelRawBytes.get(m);
       const fname = `MODELS/model${String(idx + 1).padStart(2, '0')}.yml`;
-      return { name: fname, content: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile) };
+      return { name: fname, content: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile, unmapped) };
     });
     const zipBlob = buildZip(entries);
     const base = (state.filename.replace(/\.[^.]+$/, '') || 'opentx') + `-edgetx-${radioProfile}-models.zip`;
     downloadBlob(zipBlob, base);
+    if (unmapped.size) {
+      showError(`Hinweis: Schalter ${Array.from(unmapped).sort().join(', ')} existieren auf ${PROFILES[radioProfile].label} nicht und wurden sicherheitshalber auf OFF gesetzt — bitte in EdgeTX neu zuweisen.`);
+    }
   });
 
   $('btnExportJson').addEventListener('click', () => {
