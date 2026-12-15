@@ -2600,9 +2600,9 @@
     return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
   }
 
-  function sanitizeModelFilename(name, slot) {
-    const clean = (name || '').replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
-    return `model${String(slot).padStart(2, '0')}${clean ? '_' + clean : ''}.yml`;
+  function sanitizeModelFilename(_name, slot) {
+    // EdgeTX 2.12 only recognizes model<digits>.yml inside /MODELS/
+    return `model${String(slot).padStart(2, '0')}.yml`;
   }
 
   // =========================================================================
