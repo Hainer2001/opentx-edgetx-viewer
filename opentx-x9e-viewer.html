@@ -2412,6 +2412,18 @@
       modNode.failsafeMode = ETX_FAILSAFE_LUT[failsafeMode] || 'NOT_SET';
       if (mtype === 2 || mtype === 7 || mtype === 9) {
         modNode.mod = { pxx: { power: bytes[o + 4] & 0x03 } };
+      } else if (mtype === 3 || mtype === 8 || mtype === 10 || mtype === 12 || mtype === 14) {
+        const receivers = bytes[o + 4] & 0x7F;
+        const racingMode = (bytes[o + 4] >> 7) & 1;
+        const pxx2 = { receivers, racingMode };
+        const rxNames = {};
+        for (let r = 0; r < 3; r++) {
+          if (receivers & (1 << r)) {
+            rxNames[String(r)] = { val: readCStr(bytes, o + 5 + r * 8, 8) };
+          }
+        }
+        if (Object.keys(rxNames).length) pxx2.receiverName = rxNames;
+        modNode.mod = { pxx2 };
       } else if (mtype === 6) {
         modNode.mod = {
           multi: {
@@ -2539,7 +2551,7 @@
     if (dstProf.hasToplcdTimer) {
       root.toplcdTimer = srcProf.hasToplcdTimer ? bytes[M_OFF.toplcdTimer] : 0;
     }
-    const regId = readCStr(bytes, M_OFF.modelRegistrationID, 8);
+    const regId = readZChar(bytes, M_OFF.modelRegistrationID, 8);
     if (regId) root.modelRegistrationID = regId;
 
     return toYaml(root) + '\n';
