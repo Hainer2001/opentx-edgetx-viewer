@@ -1668,7 +1668,7 @@
   const modelRawBytes = new WeakMap();
 
   const ETX_SEMVER = '2.12.6';
-  const ETX_STICKS = ['LH', 'LV', 'RV', 'RH'];
+  const ETX_STICKS = ['Rud', 'Ele', 'Thr', 'Ail'];
   const ETX_POTS_SLIDERS = ['P1', 'P2', 'P3', 'P4', 'SL1', 'SL2', 'SL3', 'SL4'];
   const ETX_TRIM_SW = [
     'TrimRudLeft', 'TrimRudRight', 'TrimEleDown', 'TrimEleUp',
@@ -2280,7 +2280,7 @@
     const thrTr = bytes[M_OFF.thrTraceSrc];
     const numPots = srcProf.etxPotSlider.length;
     root.thrTraceSrc = thrTr === 0
-      ? 'RV'
+      ? 'Thr'
       : (thrTr <= numPots ? mapPotSliderTag(srcProf.etxPotSlider[thrTr - 1], srcProf.key, dstProf.key) : `ch(${thrTr - numPots - 1})`);
 
     // 13. Switch warnings
