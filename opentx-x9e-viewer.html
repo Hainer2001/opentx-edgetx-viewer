@@ -3830,6 +3830,7 @@
             flightModes: '000000000', weight: 100, offset: 0,
             curve: { type: 0, value: 0 }, trimSource: 0, name: ''
           });
+          root.expoData.sort((a, b) => a.chn - b.chn);
           markDirty(true);
         } else if (act === 'del-expo') {
           const idx = parseInt(btn.dataset.idx, 10);
@@ -3851,6 +3852,7 @@
             speedPrec: 0, speedUp: 0, speedDown: 0, carryTrim: 0, mltpx: 'ADD',
             mixWarn: 0, flightModes: '000000000', offset: 0, name: ''
           });
+          root.mixData.sort((a, b) => a.destCh - b.destCh);
           markDirty(true);
         } else if (act === 'del-mix') {
           const idx = parseInt(btn.dataset.idx, 10);
@@ -3950,6 +3952,7 @@
         if (root.expoData && root.expoData[idx]) {
           root.expoData[idx][field] = parseVal();
           if (field === 'srcRaw') el.classList.toggle('ed-warn', el.value === 'NONE');
+          if (field === 'chn') root.expoData.sort((a, b) => a.chn - b.chn);
           markDirty(field === 'chn');
         }
       } else if (ed === 'expo-curve') {
@@ -3977,6 +3980,7 @@
         if (root.mixData && root.mixData[idx]) {
           root.mixData[idx][field] = parseVal();
           if (field === 'srcRaw') el.classList.toggle('ed-warn', el.value === 'NONE');
+          if (field === 'destCh') root.mixData.sort((a, b) => a.destCh - b.destCh);
           markDirty(field === 'destCh');
         }
       } else if (ed === 'mix-curve') {
