@@ -3614,12 +3614,14 @@
               <tbody>
                 ${limChs.map(ch => {
                   const l = limitData[String(ch)] || { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
+                  const minDisp = typeof l.min === 'number' ? (-1000 + l.min) : (l.min ?? -1000);
+                  const maxDisp = typeof l.max === 'number' ? (1000 + l.max) : (l.max ?? 1000);
                   return `<tr>
                     <td class="mono"><strong>CH${ch + 1}</strong></td>
                     <td><input class="ed-input ed-short" data-ed="limit" data-ch="${ch}" data-field="name" value="${esc(l.name || '')}" maxlength="6"></td>
                     <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="offset" data-type="gvar" value="${esc(l.offset ?? 0)}"></td>
-                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="min" data-type="gvar" value="${esc(l.min ?? 0)}"></td>
-                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="max" data-type="gvar" value="${esc(l.max ?? 0)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="min" data-type="gvar" value="${esc(minDisp)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="max" data-type="gvar" value="${esc(maxDisp)}"></td>
                     <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="revert" data-type="int"`, revOpts, l.revert ?? 0)}</td>
                     <td><input class="ed-input ed-num" type="number" data-ed="limit" data-ch="${ch}" data-field="ppmCenter" data-type="int" value="${esc(l.ppmCenter ?? 0)}"></td>
                     <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="symetrical" data-type="int"`, yesNoOpts, l.symetrical ?? 0)}</td>
@@ -4002,7 +4004,10 @@
         if (!root.limitData[ch]) {
           root.limitData[ch] = { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
         }
-        root.limitData[ch][field] = parseVal();
+        let v = parseVal();
+        if (field === 'min' && typeof v === 'number') v = v + 1000;
+        else if (field === 'max' && typeof v === 'number') v = v - 1000;
+        root.limitData[ch][field] = v;
         markDirty(false);
       } else if (ed === 'ls') {
         const k = el.dataset.key;
