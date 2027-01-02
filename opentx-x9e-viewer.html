@@ -4021,18 +4021,20 @@
       } else if (ed === 'limit') {
         const ch = el.dataset.ch;
         const field = el.dataset.field;
-        if (!root.limitData) root.limitData = {};
-        if (!root.limitData[ch]) {
-          root.limitData[ch] = { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
-        }
         let v = parseVal();
         if (v === null) {
-          const prev = root.limitData[ch][field];
+          const existing = root.limitData && root.limitData[ch];
+          const prev = existing ? existing[field] : 0;
           el.value = typeof prev === 'number'
             ? (field === 'min' ? ((-1000 + prev) / 10).toFixed(1) : field === 'max' ? ((1000 + prev) / 10).toFixed(1) : (prev / 10).toFixed(1))
             : String(prev ?? (field === 'min' ? '-100.0' : field === 'max' ? '100.0' : '0.0'));
           return;
-        } else if (field === 'min' && typeof v === 'number') {
+        }
+        if (!root.limitData) root.limitData = {};
+        if (!root.limitData[ch]) {
+          root.limitData[ch] = { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
+        }
+        if (field === 'min' && typeof v === 'number') {
           v = v + 1000;
         } else if (field === 'max' && typeof v === 'number') {
           v = v - 1000;
