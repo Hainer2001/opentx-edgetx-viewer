@@ -3305,6 +3305,17 @@
     const trItems = [];
     for (let i = 0; i < 8; i++) trItems.push([`tr(${i})`, `TR${i + 1}`]);
     groups.push({ label: 'Trainer', items: trItems });
+    const scripts = root.scriptsData || {};
+    const luaItems = [];
+    for (const k of Object.keys(scripts).sort((a, b) => Number(a) - Number(b))) {
+      const sIdx = Number(k);
+      const sc = scripts[k] || {};
+      const tag = sc.name || sc.file ? ` (${sc.name || sc.file})` : '';
+      for (let o = 0; o < 6; o++) {
+        luaItems.push([`lua(${sIdx},${o})`, `LUA${sIdx + 1}${String.fromCharCode(97 + o)}${tag}`]);
+      }
+    }
+    if (luaItems.length) groups.push({ label: 'Lua-Skripte', items: luaItems });
     const sensors = root.telemetrySensors || {};
     const telItems = [];
     for (const k of Object.keys(sensors)) {
