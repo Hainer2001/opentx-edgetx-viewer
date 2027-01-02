@@ -3424,9 +3424,11 @@
     const expoData = root.expoData || [];
     const mixData = root.mixData || [];
     const limitData = root.limitData || {};
+    const flightModeData = root.flightModeData || {};
     const logicalSw = root.logicalSw || {};
     const customFn = root.customFn || {};
     const timers = root.timers || {};
+    const fmKeys = Object.keys(flightModeData).sort((a, b) => Number(a) - Number(b));
     const lsKeys = Object.keys(logicalSw).sort((a, b) => Number(a) - Number(b));
     const cfnKeys = Object.keys(customFn).sort((a, b) => Number(a) - Number(b));
     const noneCount = countUnmappedNone(root);
@@ -3476,6 +3478,7 @@
     const tabs = [
       ['all', 'Alle Sektionen', null],
       ['setup', 'Setup & Timer', null],
+      ['fm', 'Flugphasen', fmKeys.length],
       ['inputs', 'Inputs', expoData.length],
       ['mixes', 'Mischer', mixData.length],
       ['outputs', 'Ausgaben', limChs.length],
@@ -3538,6 +3541,60 @@
                 }).join('')}
               </div>
             </div>
+          </div>
+        </div>`;
+    }
+
+    // --- FLIGHT MODES (flightModeData) ---
+    if (show('fm')) {
+      const fmTrimModeOpts = [{
+        label: '',
+        items: [
+          ['0', 'Eigener'],
+          ['31', 'Aus'],
+          ...Array.from({ length: 9 }, (_, i) => [String(i * 2), `=FM${i}`]).slice(1),
+          ...Array.from({ length: 9 }, (_, i) => [String(i * 2 + 1), `+FM${i}`])
+        ]
+      }];
+      const trimCols = dstProf.trimNames.slice(0, dstProf.numTrims);
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Flugphasen (${fmKeys.length}/9)</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-fm" ${fmKeys.length >= 9 ? 'disabled' : ''}>+ Flugphase hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${fmKeys.length ? `
+              <table>
+                <thead><tr>
+                  <th>FM</th><th>Name</th><th>Schalter</th><th>Einbl. (s)</th><th>Ausbl. (s)</th>
+                  ${trimCols.map(t => `<th>${esc(ETX_TRIM_LABELS_DE[t] || t)}</th>`).join('')}
+                  <th></th>
+                </tr></thead>
+                <tbody>
+                  ${fmKeys.map(k => {
+                    const idx = Number(k);
+                    const fm = flightModeData[k] || {};
+                    const trims = fm.trim || {};
+                    return `<tr>
+                      <td class="mono"><strong>FM${idx}</strong>${idx === 0 ? ' <span class="muted">(Std.)</span>' : ''}</td>
+                      <td><input class="ed-input ed-med" data-ed="fm" data-key="${k}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
+                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${k}" data-field="swtch"`, swGroups, fm.swtch || 'NONE')}</td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
+                      ${trimCols.map((_, ti) => {
+                        const tr = trims[String(ti)] || { value: 0, mode: 0 };
+                        return `<td style="white-space:nowrap">
+                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOpts, tr.mode ?? 0)}
+                          <input class="ed-input" style="width:46px;text-align:right" type="number" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
+                        </td>`;
+                      }).join('')}
+                      <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${k}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine Flugphasen definiert.</div>'}
           </div>
         </div>`;
     }
@@ -3857,7 +3914,24 @@
     view.querySelectorAll('[data-ed-act]').forEach(btn => {
       btn.addEventListener('click', () => {
         const act = btn.dataset.edAct;
-        if (act === 'add-expo') {
+        if (act === 'add-fm') {
+          if (!root.flightModeData) root.flightModeData = {};
+          let freeK = null;
+          for (let i = 0; i < 9; i++) { if (!root.flightModeData[String(i)]) { freeK = String(i); break; } }
+          if (freeK !== null) {
+            const node = { name: '', fadeIn: 0, fadeOut: 0 };
+            if (Number(freeK) > 0) node.swtch = 'NONE';
+            root.flightModeData[freeK] = node;
+            markDirty(true);
+          }
+        } else if (act === 'del-fm') {
+          const k = btn.dataset.key;
+          if (k !== '0' && root.flightModeData && root.flightModeData[k]) {
+            delete root.flightModeData[k];
+            if (!Object.keys(root.flightModeData).length) delete root.flightModeData;
+            markDirty(true);
+          }
+        } else if (act === 'add-expo') {
           if (!root.expoData) root.expoData = [];
           if (root.expoData.length >= 64) return;
           const used = new Set(root.expoData.map(e => e.chn));
@@ -3992,6 +4066,42 @@
           if (!Object.keys(root.timers).length) delete root.timers;
         }
         markDirty(false);
+      } else if (ed === 'fm') {
+        const k = el.dataset.key;
+        const field = el.dataset.field;
+        if (root.flightModeData && root.flightModeData[k]) {
+          root.flightModeData[k][field] = el.value;
+          markDirty(false);
+        }
+      } else if (ed === 'fm-fade') {
+        const k = el.dataset.key;
+        const field = el.dataset.field;
+        if (root.flightModeData && root.flightModeData[k]) {
+          const s = String(el.value ?? '').trim();
+          const n = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(s) ? parseFloat(s.replace(',', '.')) : NaN;
+          if (!Number.isFinite(n) || n < 0) {
+            el.value = ((root.flightModeData[k][field] ?? 0) / 10).toFixed(1);
+            return;
+          }
+          const clamped = Math.min(255, Math.max(0, Math.round(n * 10)));
+          root.flightModeData[k][field] = clamped;
+          el.value = (clamped / 10).toFixed(1);
+          markDirty(false);
+        }
+      } else if (ed === 'fm-trim') {
+        const k = el.dataset.key;
+        const tidx = el.dataset.tidx;
+        const field = el.dataset.field;
+        if (root.flightModeData && root.flightModeData[k]) {
+          if (!root.flightModeData[k].trim) root.flightModeData[k].trim = {};
+          if (!root.flightModeData[k].trim[tidx]) root.flightModeData[k].trim[tidx] = { value: 0, mode: 0 };
+          root.flightModeData[k].trim[tidx][field] = parseVal();
+          if (root.flightModeData[k].trim[tidx].value === 0 && root.flightModeData[k].trim[tidx].mode === 0) {
+            delete root.flightModeData[k].trim[tidx];
+            if (!Object.keys(root.flightModeData[k].trim).length) delete root.flightModeData[k].trim;
+          }
+          markDirty(false);
+        }
       } else if (ed === 'expo') {
         const idx = parseInt(el.dataset.idx, 10);
         const field = el.dataset.field;
