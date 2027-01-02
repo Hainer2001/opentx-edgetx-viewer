@@ -3595,7 +3595,7 @@
                         const tr = trims[String(ti)] || { value: 0, mode: 0 };
                         return `<td style="white-space:nowrap">
                           ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
-                          <input class="ed-input" style="width:46px;text-align:right" type="number" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
+                          <input class="ed-input" style="width:46px;text-align:right" type="number" min="-500" max="500" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
                         </td>`;
                       }).join('')}
                       <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${k}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
@@ -4130,7 +4130,12 @@
         if (root.flightModeData && root.flightModeData[k]) {
           if (!root.flightModeData[k].trim) root.flightModeData[k].trim = {};
           if (!root.flightModeData[k].trim[tidx]) root.flightModeData[k].trim[tidx] = { value: 0, mode: 0 };
-          root.flightModeData[k].trim[tidx][field] = parseVal();
+          let v = parseVal();
+          if (field === 'value') {
+            v = Math.max(-500, Math.min(500, v));
+            el.value = String(v);
+          }
+          root.flightModeData[k].trim[tidx][field] = v;
           if (root.flightModeData[k].trim[tidx].value === 0 && root.flightModeData[k].trim[tidx].mode === 0) {
             delete root.flightModeData[k].trim[tidx];
             if (!Object.keys(root.flightModeData[k].trim).length) delete root.flightModeData[k].trim;
