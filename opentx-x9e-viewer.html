@@ -981,7 +981,7 @@
     const potsConfig = [];
     for (let i = 0; i < 4; i++) {
       const cfg = (potsConfigByte >> (i * 2)) & 3;
-      potsConfig.push({ id: 'S' + (i + 1), type: POT_CONFIG_NAMES[cfg], customName: anaNames[4 + i] });
+      potsConfig.push({ id: POT_SLIDER_NAMES[i], type: POT_CONFIG_NAMES[cfg], customName: anaNames[4 + i] });
     }
     const slidersConfig = [];
     for (let i = 0; i < 4; i++) {
