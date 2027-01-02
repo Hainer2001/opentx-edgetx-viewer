@@ -3985,11 +3985,11 @@
     const logicalSw = root.logicalSw || {};
     const customFn = root.customFn || {};
     const timers = root.timers || {};
-    const fmKeys = Object.keys(flightModeData).sort((a, b) => Number(a) - Number(b));
-    const lsKeys = Object.keys(logicalSw).sort((a, b) => Number(a) - Number(b));
-    const cfnKeys = Object.keys(customFn).sort((a, b) => Number(a) - Number(b));
+    const fmKeys = Object.keys(flightModeData).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+    const lsKeys = Object.keys(logicalSw).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+    const cfnKeys = Object.keys(customFn).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
     const scriptsData = root.scriptsData || {};
-    const scriptKeys = Object.keys(scriptsData).sort((a, b) => Number(a) - Number(b));
+    const scriptKeys = Object.keys(scriptsData).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
     const noneCount = countUnmappedNone(root);
 
     const usedCh = new Set(mixData.map(x => Number(x.destCh)));
@@ -4137,20 +4137,21 @@
                     const idx = Number(k);
                     const fm = flightModeData[k] || {};
                     const trims = fm.trim || {};
+                    const ek = esc(k);
                     return `<tr>
                       <td class="mono"><strong>FM${idx}</strong>${idx === 0 ? ' <span class="muted">(Std.)</span>' : ''}</td>
-                      <td><input class="ed-input ed-med" data-ed="fm" data-key="${k}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
-                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${k}" data-field="swtch"`, fmSwGroups, fm.swtch || 'NONE')}</td>
-                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
-                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
+                      <td><input class="ed-input ed-med" data-ed="fm" data-key="${ek}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
+                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${ek}" data-field="swtch"`, fmSwGroups, fm.swtch || 'NONE')}</td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${ek}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${ek}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
                       ${trimCols.map((_, ti) => {
                         const tr = trims[String(ti)] || { value: 0, mode: 0 };
                         return `<td style="white-space:nowrap">
-                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
-                          <input class="ed-input" style="width:46px;text-align:right" type="number" min="-500" max="500" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
+                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${ek}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
+                          <input class="ed-input" style="width:46px;text-align:right" type="number" min="-500" max="500" data-ed="fm-trim" data-key="${ek}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
                         </td>`;
                       }).join('')}
-                      <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${k}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
+                      <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${ek}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
                     </tr>`;
                   }).join('')}
                 </tbody>
