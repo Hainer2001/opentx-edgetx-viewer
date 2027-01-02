@@ -279,6 +279,14 @@
   .ed-btn-danger { color: var(--red); border-color: #fecaca; background: var(--red-soft); padding: 3px 7px; }
   .ed-btn-danger:hover { background: #fee2e2; }
   .ed-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+  .ed-fm-checks { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .ed-fm-box {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
+    font-size: 10px; line-height: 1; color: var(--text-muted); cursor: pointer;
+    padding: 1px 2px; border-radius: 3px;
+  }
+  .ed-fm-box:hover { background: var(--accent-soft); }
+  .ed-fm-box input { margin: 0; cursor: pointer; width: 13px; height: 13px; accent-color: var(--accent); }
   .ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .ed-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12.5px; }
   .ed-field label { color: var(--text-muted); white-space: nowrap; }
@@ -3599,6 +3607,17 @@
         </div>`;
     }
 
+    const renderFmChecks = (edType, idx, fmStr) => {
+      const s = String(fmStr || '000000000').padEnd(9, '0');
+      let out = '<div class="ed-fm-checks">';
+      for (let i = 0; i < 9; i++) {
+        const active = s[i] !== '1';
+        const fmNm = flightModeData[String(i)] && flightModeData[String(i)].name ? `: ${flightModeData[String(i)].name}` : '';
+        out += `<label class="ed-fm-box" title="FM${i}${esc(fmNm)}"><input type="checkbox" data-ed="${edType}" data-idx="${idx}" data-fm="${i}" ${active ? 'checked' : ''}><span>${i}</span></label>`;
+      }
+      return out + '</div>';
+    };
+
     // --- INPUTS (expoData) ---
     if (show('inputs')) {
       const inNames = root.inputNames || {};
@@ -3613,7 +3632,7 @@
               <table>
                 <thead><tr>
                   <th>Input</th><th>In-Name</th><th>Quelle</th><th>Gewicht</th><th>Offset</th>
-                  <th>Kurve</th><th>Schalter</th><th>Modus</th><th>Trimm</th><th>Zeilenname</th><th></th>
+                  <th>Kurve</th><th>Schalter</th><th>Flugphasen</th><th>Modus</th><th>Trimm</th><th>Zeilenname</th><th></th>
                 </tr></thead>
                 <tbody>
                   ${expoData.map((e, idx) => {
@@ -3631,6 +3650,7 @@
                         <input class="ed-input" style="width:48px;text-align:right" data-ed="expo-curve" data-idx="${idx}" data-field="value" data-type="gvar" value="${esc(cv.value ?? 0)}">
                       </td>
                       <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="swtch"`, swGroups, e.swtch || 'NONE')}</td>
+                      <td>${renderFmChecks('expo-fm', idx, e.flightModes)}</td>
                       <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="mode" data-type="int"`, modeOpts, e.mode ?? 3)}</td>
                       <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="trimSource" data-type="int"`, trimSrcOpts, e.trimSource ?? 0)}</td>
                       <td><input class="ed-input ed-short" data-ed="expo" data-idx="${idx}" data-field="name" value="${esc(e.name || '')}" maxlength="6"></td>
@@ -3657,7 +3677,7 @@
               <table>
                 <thead><tr>
                   <th>Kanal</th><th>Quelle</th><th>Gewicht</th><th>Offset</th>
-                  <th>Kurve</th><th>Schalter</th><th>Multiplex</th><th>Trimm</th><th>Name</th><th></th>
+                  <th>Kurve</th><th>Schalter</th><th>Flugphasen</th><th>Multiplex</th><th>Trimm</th><th>Name</th><th></th>
                 </tr></thead>
                 <tbody>
                   ${mixData.map((mx, idx) => {
@@ -3673,6 +3693,7 @@
                         <input class="ed-input" style="width:48px;text-align:right" data-ed="mix-curve" data-idx="${idx}" data-field="value" data-type="gvar" value="${esc(cv.value ?? 0)}">
                       </td>
                       <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="swtch"`, swGroups, mx.swtch || 'NONE')}</td>
+                      <td>${renderFmChecks('mix-fm', idx, mx.flightModes)}</td>
                       <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="mltpx"`, mltpxOpts, mx.mltpx || 'ADD')}</td>
                       <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="carryTrim" data-type="int"`, onOffOpts, mx.carryTrim ?? 0)}</td>
                       <td><input class="ed-input ed-short" data-ed="mix" data-idx="${idx}" data-field="name" value="${esc(mx.name || '')}" maxlength="6"></td>
@@ -4110,6 +4131,16 @@
           if (field === 'srcRaw') el.classList.toggle('ed-warn', el.value === 'NONE');
           if (field === 'chn') root.expoData.sort((a, b) => a.chn - b.chn);
           markDirty(field === 'chn');
+        }
+      } else if (ed === 'expo-fm' || ed === 'mix-fm') {
+        const arr = ed === 'expo-fm' ? root.expoData : root.mixData;
+        const idx = parseInt(el.dataset.idx, 10);
+        const fmIdx = parseInt(el.dataset.fm, 10);
+        if (arr && arr[idx] && fmIdx >= 0 && fmIdx < 9) {
+          const chars = String(arr[idx].flightModes || '000000000').padEnd(9, '0').slice(0, 9).split('');
+          chars[fmIdx] = el.checked ? '0' : '1';
+          arr[idx].flightModes = chars.join('');
+          markDirty(false);
         }
       } else if (ed === 'expo-curve') {
         const idx = parseInt(el.dataset.idx, 10);
