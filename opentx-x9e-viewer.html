@@ -238,6 +238,51 @@
   }
   .empty-note { padding: 18px; text-align: center; color: var(--text-light); font-size: 13px; }
 
+  /* EdgeTX Editor */
+  .view-mode-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .ed-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: #eff6ff; border: 1px solid var(--accent-border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 14px; font-size: 13px;
+  }
+  .ed-toolbar-left, .ed-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ed-select, .ed-input {
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: #fff; border: 1px solid var(--border-strong); border-radius: 5px;
+    padding: 4px 6px; max-width: 100%;
+  }
+  .ed-select:focus, .ed-input:focus {
+    outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent);
+  }
+  .ed-select.ed-warn {
+    background: var(--amber-soft); border-color: #f59e0b; color: #92400e; font-weight: 600;
+  }
+  .ed-num { width: 64px; text-align: right; }
+  .ed-short { width: 84px; }
+  .ed-med { width: 120px; }
+  .ed-btn {
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s;
+  }
+  .ed-btn:hover { background: var(--surface-alt); }
+  .ed-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ed-btn-primary:hover { background: var(--accent-hover); }
+  .ed-btn-danger { color: var(--red); border-color: #fecaca; background: var(--red-soft); padding: 3px 7px; }
+  .ed-btn-danger:hover { background: #fee2e2; }
+  .ed-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+  .ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .ed-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12.5px; }
+  .ed-field label { color: var(--text-muted); white-space: nowrap; }
+  .yaml-preview {
+    margin: 0; padding: 14px 16px; background: #0f172a; color: #e2e8f0;
+    font-family: var(--mono); font-size: 12px; line-height: 1.45;
+    max-height: 520px; overflow: auto; white-space: pre;
+  }
+
   /* Print-all container hidden on screen */
   #printAllContainer { display: none; }
 
@@ -267,7 +312,7 @@
 
 <header class="topbar">
   <div class="topbar-left">
-    <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Konverter</h1>
+    <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Editor</h1>
     <span id="fileBadge" class="file-badge" style="display:none"></span>
   </div>
   <div class="topbar-actions">
@@ -1918,7 +1963,7 @@
     return lines.join('\n');
   }
 
-  function modelBytesToEdgeTxYaml(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey) {
+  function modelBytesToEdgeTxObj(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey) {
     const srcProf = PROFILES[srcProfileKey] || PROFILES.x9e;
     const dstProf = PROFILES[targetProfileKey] || srcProf;
     const M_OFF = srcProf.M_OFF;
@@ -2509,7 +2554,43 @@
     const regId = readCStr(bytes, M_OFF.modelRegistrationID, 8);
     if (regId) root.modelRegistrationID = regId;
 
-    return toYaml(root) + '\n';
+    return root;
+  }
+
+  function modelBytesToEdgeTxYaml(bytes, srcProfileKey = 'x9e', targetProfileKey = srcProfileKey) {
+    return toYaml(modelBytesToEdgeTxObj(bytes, srcProfileKey, targetProfileKey)) + '\n';
+  }
+
+  // Per-model, per-target-profile editable EdgeTX model objects
+  const etxEdits = new WeakMap();
+
+  function getEdgeTxEntry(model, targetKey = radioProfile) {
+    const key = targetKey === 'tx16s' ? 'tx16s' : 'x9e';
+    let byTarget = etxEdits.get(model);
+    if (!byTarget) {
+      byTarget = {};
+      etxEdits.set(model, byTarget);
+    }
+    if (!byTarget[key]) {
+      const raw = modelRawBytes.get(model);
+      const root = raw
+        ? modelBytesToEdgeTxObj(raw.bytes, raw.profileKey, key)
+        : { semver: ETX_SEMVER, header: { name: model.name || '', bitmap: '' } };
+      byTarget[key] = { root, dirty: false };
+    }
+    return byTarget[key];
+  }
+
+  function resetEdgeTxEntry(model, targetKey = radioProfile) {
+    const key = targetKey === 'tx16s' ? 'tx16s' : 'x9e';
+    const byTarget = etxEdits.get(model);
+    if (byTarget) delete byTarget[key];
+    return getEdgeTxEntry(model, key);
+  }
+
+  function exportModelEdgeTxYaml(model, targetKey = radioProfile) {
+    const entry = getEdgeTxEntry(model, targetKey);
+    return toYaml(entry.root) + '\n';
   }
 
   function crc32(bytes) {
@@ -2580,8 +2661,11 @@
     filename: '',
     parsed: null,
     selected: null, // 'radio' or model slot number
+    viewMode: 'viewer', // 'viewer' | 'editor'
     sectionFilter: 'all',
+    editorSection: 'all',
     showAllChannels: false,
+    showYamlPreview: false,
     search: ''
   };
 
@@ -3070,6 +3154,913 @@
       </div>`;
   }
 
+  // =========================================================================
+  // EdgeTX 2.12.6 Editor (Dropdown-basierte Bearbeitung des konvertierten Modells)
+  // =========================================================================
+
+  const ETX_LS_FUNC_OPTIONS = [
+    ['FUNC_VEQUAL', 'a=x'], ['FUNC_VALMOSTEQUAL', 'a~x'], ['FUNC_VPOS', 'a>x'], ['FUNC_VNEG', 'a<x'],
+    ['FUNC_APOS', '|a|>x'], ['FUNC_ANEG', '|a|<x'],
+    ['FUNC_AND', 'AND'], ['FUNC_OR', 'OR'], ['FUNC_XOR', 'XOR'], ['FUNC_EDGE', 'Edge'],
+    ['FUNC_EQUAL', 'a=b'], ['FUNC_GREATER', 'a>b'], ['FUNC_LESS', 'a<b'],
+    ['FUNC_DIFFEGREATER', 'd>=x'], ['FUNC_ADIFFEGREATER', '|d|>=x'],
+    ['FUNC_TIMER', 'Timer'], ['FUNC_STICKY', 'Sticky']
+  ];
+  const ETX_LS_BOOL_SET = new Set(['FUNC_AND', 'FUNC_OR', 'FUNC_XOR', 'FUNC_STICKY']);
+  const ETX_LS_SRC2_SET = new Set(['FUNC_EQUAL', 'FUNC_GREATER', 'FUNC_LESS']);
+  const ETX_CFN_FUNC_OPTIONS = Object.values(ETX_CFN_FUNCS).map(fn => [fn, fn]);
+  const ETX_CFN_SRC_SET = new Set(['VOLUME', 'PLAY_VALUE', 'BACKLIGHT']);
+  const ETX_CFN_INTEXT_SET = new Set(['SET_FAILSAFE', 'RANGECHECK', 'BIND']);
+  const ETX_CFN_PLAY_SET = new Set(['PLAY_SOUND', 'PLAY_TRACK', 'PLAY_VALUE', 'HAPTIC']);
+  const ETX_CFN_NO_PARAM_SET = new Set(['INSTANT_TRIM', 'BACKGND_MUSIC_PAUSE', 'VARIO', 'SCREENSHOT', 'RACING_MODE']);
+
+  function parseNumOrGvar(val) {
+    const s = String(val ?? '').trim();
+    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    return s;
+  }
+
+  function etxBuildSelect(attrs, groups, currentVal, opts = {}) {
+    const cur = String(currentVal ?? '');
+    let found = false;
+    let body = '';
+    for (const g of groups) {
+      if (!g.items || !g.items.length) continue;
+      let optsHtml = '';
+      for (const [val, label] of g.items) {
+        const vs = String(val);
+        const sel = vs === cur ? ' selected' : '';
+        if (sel) found = true;
+        optsHtml += `<option value="${esc(vs)}"${sel}>${esc(label)}</option>`;
+      }
+      body += g.label ? `<optgroup label="${esc(g.label)}">${optsHtml}</optgroup>` : optsHtml;
+    }
+    if (!found && cur !== '') {
+      body = `<option value="${esc(cur)}" selected>${esc(cur)} (aktuell)</option>` + body;
+    }
+    const isWarn = opts.warnNone && (cur === 'NONE' || cur === 'none');
+    const cls = `ed-select${opts.cls ? ' ' + opts.cls : ''}${isWarn ? ' ed-warn' : ''}`;
+    return `<select class="${cls}" ${attrs}>${body}</select>`;
+  }
+
+  function etxSourceGroups(dstProf, root, includeInputs = true) {
+    const groups = [
+      { label: 'Leer', items: [['NONE', '--- (NONE)']] },
+      { label: 'Kn\u00fcppel', items: ETX_STICKS.map(s => [s, s]) },
+      { label: 'Potis & Slider', items: dstProf.etxPotSlider.map(p => [p, p]) },
+      { label: 'Schalter', items: Array.from(dstProf.swLetters).map(c => ['S' + c, 'S' + c]) }
+    ];
+    if (includeInputs) {
+      const inNames = root.inputNames || {};
+      const inItems = [];
+      for (let i = 0; i < 32; i++) {
+        const nm = inNames[String(i)] && inNames[String(i)].val ? ` (${inNames[String(i)].val})` : '';
+        inItems.push(['I' + i, `I${i + 1}${nm}`]);
+      }
+      groups.push({ label: 'Inputs', items: inItems });
+    }
+    groups.push({ label: 'Trims', items: dstProf.trimNames.map(t => [t, t]) });
+    groups.push({
+      label: 'Spezial',
+      items: [
+        ['MAX', 'MAX'], ['MIN', 'MIN'],
+        ['CYC1', 'CYC1'], ['CYC2', 'CYC2'], ['CYC3', 'CYC3'],
+        ['Tmr1', 'Tmr1'], ['Tmr2', 'Tmr2'], ['Tmr3', 'Tmr3'],
+        ['TX_VOLTAGE', 'TX_VOLTAGE'], ['TX_TIME', 'TX_TIME']
+      ]
+    });
+    const lim = root.limitData || {};
+    const chItems = [];
+    const maxCh = Math.max(16, ...Object.keys(lim).map(k => Number(k) + 1), ...(root.mixData || []).map(x => Number(x.destCh) + 1));
+    for (let i = 0; i < Math.min(32, maxCh); i++) {
+      const nm = lim[String(i)] && lim[String(i)].name ? ` (${lim[String(i)].name})` : '';
+      chItems.push([`ch(${i})`, `CH${i + 1}${nm}`]);
+    }
+    groups.push({ label: 'Kan\u00e4le', items: chItems });
+    const definedLs = Object.keys(root.logicalSw || {}).map(k => Number(k) + 1).sort((a, b) => a - b);
+    const lsNums = definedLs.length ? definedLs : Array.from({ length: 16 }, (_, i) => i + 1);
+    groups.push({ label: 'Logische Schalter', items: lsNums.map(i => [`ls(${i})`, `L${i}`]) });
+    const gvItems = [];
+    for (let i = 0; i < 9; i++) gvItems.push([`gv(${i})`, `GV${i + 1}`]);
+    groups.push({ label: 'GVars', items: gvItems });
+    const trItems = [];
+    for (let i = 0; i < 8; i++) trItems.push([`tr(${i})`, `TR${i + 1}`]);
+    groups.push({ label: 'Trainer', items: trItems });
+    const sensors = root.telemetrySensors || {};
+    const telItems = [];
+    for (const k of Object.keys(sensors)) {
+      const lbl = sensors[k] && sensors[k].label ? sensors[k].label : `Tel${Number(k) + 1}`;
+      telItems.push([`tele(${k})`, `${lbl} (tele ${Number(k) + 1})`]);
+    }
+    if (telItems.length) groups.push({ label: 'Telemetrie', items: telItems });
+    return groups;
+  }
+
+  function etxSwitchGroups(dstProf, root) {
+    const posArrows = ['\u2191', '-', '\u2193'];
+    const swItems = [];
+    const swInvItems = [];
+    for (const c of dstProf.swLetters) {
+      for (let p = 0; p < 3; p++) {
+        swItems.push([`S${c}${p}`, `S${c}${posArrows[p]}`]);
+        swInvItems.push([`!S${c}${p}`, `!S${c}${posArrows[p]}`]);
+      }
+    }
+    const definedLs = Object.keys((root && root.logicalSw) || {}).map(k => Number(k) + 1).sort((a, b) => a - b);
+    const lsNums = definedLs.length ? definedLs : Array.from({ length: 16 }, (_, i) => i + 1);
+    const lsItems = [...lsNums.map(i => [`L${i}`, `L${i}`]), ...lsNums.map(i => [`!L${i}`, `!L${i}`])];
+    const fmItems = [];
+    for (let i = 0; i < 9; i++) fmItems.push([`FM${i}`, `FM${i}`]);
+    const trimSw = [
+      'TrimRudLeft', 'TrimRudRight', 'TrimEleDown', 'TrimEleUp',
+      'TrimThrDown', 'TrimThrUp', 'TrimAilLeft', 'TrimAilRight'
+    ];
+    if (dstProf.numTrims > 4) {
+      trimSw.push('TrimT5Down', 'TrimT5Up', 'TrimT6Down', 'TrimT6Up');
+    }
+    return [
+      { label: 'Leer / Konstant', items: [['NONE', '--- (NONE)'], ['ON', 'ON'], ['OFF', 'OFF'], ['ONE', 'ONE']] },
+      { label: 'Schalter', items: swItems },
+      { label: 'Schalter (invertiert)', items: swInvItems },
+      { label: 'Logische Schalter', items: lsItems },
+      { label: 'Flugphasen', items: fmItems },
+      { label: 'Trims', items: trimSw.map(t => [t, t]) },
+      { label: 'Sonstige', items: [['TELEMETRY_STREAMING', 'TELEMETRY_STREAMING'], ['RADIO_ACTIVITY', 'RADIO_ACTIVITY']] }
+    ];
+  }
+
+  function etxThrTraceGroups(dstProf) {
+    const chItems = [];
+    for (let i = 0; i < 32; i++) chItems.push([`ch(${i})`, `CH${i + 1}`]);
+    return [
+      { label: 'Kn\u00fcppel', items: [['Thr', 'Thr']] },
+      { label: 'Potis & Slider', items: dstProf.etxPotSlider.map(p => [p, p]) },
+      { label: 'Kan\u00e4le', items: chItems }
+    ];
+  }
+
+  function etxTelemSensorGroups(root) {
+    const sensors = root.telemetrySensors || {};
+    const items = [];
+    for (const k of Object.keys(sensors)) {
+      const lbl = sensors[k] && sensors[k].label ? sensors[k].label : `Sensor ${Number(k) + 1}`;
+      items.push([String(k), `${Number(k) + 1}: ${lbl}`]);
+    }
+    return [
+      { label: 'Leer', items: [['none', '--- (none)']] },
+      ...(items.length ? [{ label: 'Telemetriesensoren', items }] : [])
+    ];
+  }
+
+  function countUnmappedNone(root) {
+    let n = 0;
+    for (const e of (root.expoData || [])) {
+      if (e.srcRaw === 'NONE') n++;
+    }
+    for (const mx of (root.mixData || [])) {
+      if (mx.srcRaw === 'NONE') n++;
+    }
+    for (const k of Object.keys(root.customFn || {})) {
+      if (root.customFn[k].swtch === 'NONE') n++;
+    }
+    return n;
+  }
+
+  function parseCfnDef(func, defStr) {
+    const parts = String(defStr ?? '').split(',');
+    const isPlay = ETX_CFN_PLAY_SET.has(func);
+    let repeat = '1x';
+    let active = 1;
+    let params = parts.slice();
+    if (isPlay && params.length >= 2) {
+      repeat = params.pop();
+      active = parseInt(params.pop(), 10) ? 1 : 0;
+    } else if (params.length >= 1) {
+      active = parseInt(params.pop(), 10) ? 1 : 0;
+    }
+    return { param: params.join(','), active, repeat, isPlay };
+  }
+
+  function buildCfnDef(func, param, active, repeat) {
+    const isPlay = ETX_CFN_PLAY_SET.has(func);
+    const parts = [];
+    if (!ETX_CFN_NO_PARAM_SET.has(func)) parts.push(param);
+    parts.push(isPlay ? 1 : (active ? 1 : 0));
+    if (isPlay) parts.push(repeat || '1x');
+    return parts.join(',');
+  }
+
+  function defaultCfnParam(func) {
+    if (ETX_CFN_SRC_SET.has(func)) return 'Thr';
+    if (func === 'PLAY_SOUND') return 'Bp1';
+    if (func === 'RESET') return 'Tmr1';
+    if (func === 'TRAINER') return 'sticks';
+    if (ETX_CFN_INTEXT_SET.has(func)) return 'Int';
+    if (func === 'OVERRIDE_CHANNEL') return '0,0';
+    if (func === 'SET_TIMER') return 'Tmr1,0';
+    if (func === 'ADJUST_GVAR') return '0,Cst,0';
+    if (func === 'HAPTIC' || func === 'LOGS') return '0';
+    return '';
+  }
+
+  function renderViewModeBar(dstProf, entry) {
+    const isEd = state.viewMode === 'editor';
+    return `
+      <div class="view-mode-bar no-print">
+        <div class="mode-switch mode-switch-light" role="group" aria-label="Ansichtsmodus">
+          <button type="button" class="${!isEd ? 'active' : ''}" data-view-mode="viewer">OpenTX-Ansicht</button>
+          <button type="button" class="${isEd ? 'active' : ''}" data-view-mode="editor">EdgeTX-Editor (${esc(dstProf.key === 'tx16s' ? 'TX16S' : 'X9E')})</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          ${entry.dirty ? '<span class="badge badge-blue">Ge\u00e4ndert</span>' : ''}
+        </div>
+      </div>`;
+  }
+
+  function renderEdgeTxEditorHtml(m, entry, dstProf) {
+    const root = entry.root;
+    const sec = state.editorSection || 'all';
+    const show = s => sec === 'all' || sec === s;
+    const srcGroupsInput = etxSourceGroups(dstProf, root, false);
+    const srcGroupsAll = etxSourceGroups(dstProf, root, true);
+    const swGroups = etxSwitchGroups(dstProf, root);
+    const thrGroups = etxThrTraceGroups(dstProf);
+    const telGroups = etxTelemSensorGroups(root);
+
+    const expoData = root.expoData || [];
+    const mixData = root.mixData || [];
+    const limitData = root.limitData || {};
+    const logicalSw = root.logicalSw || {};
+    const customFn = root.customFn || {};
+    const timers = root.timers || {};
+    const lsKeys = Object.keys(logicalSw).sort((a, b) => Number(a) - Number(b));
+    const cfnKeys = Object.keys(customFn).sort((a, b) => Number(a) - Number(b));
+    const noneCount = countUnmappedNone(root);
+
+    const usedCh = new Set(mixData.map(x => Number(x.destCh)));
+    const limChs = [];
+    for (let i = 0; i < 32; i++) {
+      if (state.showAllChannels || limitData[String(i)] || usedCh.has(i)) limChs.push(i);
+    }
+
+    const inputChOpts = [{ label: '', items: Array.from({ length: 32 }, (_, i) => [String(i), `I${i + 1}`]) }];
+    const mixChOpts = [{ label: '', items: Array.from({ length: 32 }, (_, i) => [String(i), `CH${i + 1}`]) }];
+    const curveTypeOpts = [{ label: '', items: [['0', 'Diff'], ['1', 'Expo'], ['2', 'Func'], ['3', 'Custom']] }];
+    const modeOpts = [{ label: '', items: [['1', 'x<0'], ['2', 'x>0'], ['3', 'Beide']] }];
+    const trimSrcOpts = [{ label: '', items: [['0', 'Ein'], ['1', 'Aus'], ['-1', 'Rud'], ['-2', 'Ele'], ['-3', 'Thr'], ['-4', 'Ail']] }];
+    const mltpxOpts = [{ label: '', items: [['ADD', 'ADD'], ['MUL', 'MUL'], ['REPL', 'REPL']] }];
+    const yesNoOpts = [{ label: '', items: [['0', 'Nein'], ['1', 'Ja']] }];
+    const onOffOpts = [{ label: '', items: [['0', 'Ein'], ['1', 'Aus']] }];
+    const revOpts = [{ label: '', items: [['0', 'Normal'], ['1', 'Invertiert']] }];
+    const timerModeOpts = [{ label: '', items: [['OFF', 'OFF'], ['ON', 'ON'], ['THR', 'THR'], ['THR_REL', 'THR_REL'], ['THR_START', 'THR_START']] }];
+    const potsWarnOpts = [{ label: '', items: ETX_POTS_WARN_MODES.map(v => [v, v]) }];
+    const trimIncOpts = [{ label: '', items: [['-2', 'Expo'], ['-1', 'Extra Fein'], ['0', 'Fein'], ['1', 'Mittel'], ['2', 'Grob']] }];
+    const dispTrimsOpts = [{ label: '', items: [['0', 'Aus'], ['1', 'Ge\u00e4ndert'], ['2', 'Ein']] }];
+    const lsFuncOpts = [{ label: '', items: ETX_LS_FUNC_OPTIONS }];
+    const cfnFuncOpts = [{ label: '', items: ETX_CFN_FUNC_OPTIONS }];
+    const cfnSoundOpts = [{ label: '', items: ETX_SOUNDS.map(s => [s, s]) }];
+    const cfnResetOpts = [{ label: '', items: ETX_RESET_LUT.map(s => [s, s]) }];
+    const cfnTrainerOpts = [{ label: '', items: ETX_TRAINER_CFN_LUT.map(s => [s, s]) }];
+    const cfnIntExtOpts = [{ label: '', items: [['Int', 'Int'], ['Ext', 'Ext']] }];
+    const cfnRepeatOpts = [{ label: '', items: [['!1x', '!1x'], ['1x', '1x'], ['5', '5s'], ['10', '10s'], ['15', '15s'], ['30', '30s'], ['60', '60s']] }];
+
+    let html = renderViewModeBar(dstProf, entry);
+
+    html += `
+      <div class="ed-toolbar no-print">
+        <div class="ed-toolbar-left">
+          <span class="badge badge-blue">EdgeTX ${ETX_SEMVER} · Ziel: ${esc(dstProf.label)}</span>
+          ${noneCount > 0 ? `<span class="badge badge-amber" id="edNoneBadge">${noneCount} \u00d7 NONE (pr\u00fcfen)</span>` : '<span class="badge badge-green" id="edNoneBadge">Alle Quellen zugeordnet</span>'}
+          ${entry.dirty ? '<span class="badge badge-purple">Bearbeitet</span>' : '<span class="muted" style="font-size:12px">Unver\u00e4nderte Konvertierung</span>'}
+        </div>
+        <div class="ed-toolbar-right">
+          <button type="button" class="ed-btn" id="edBtnReset" ${entry.dirty ? '' : 'disabled'}>Auf OpenTX zur\u00fccksetzen</button>
+          <button type="button" class="ed-btn ed-btn-primary" id="edBtnExport">EdgeTX YAML speichern</button>
+        </div>
+      </div>`;
+
+    const tabs = [
+      ['all', 'Alle Sektionen', null],
+      ['setup', 'Setup & Timer', null],
+      ['inputs', 'Inputs', expoData.length],
+      ['mixes', 'Mischer', mixData.length],
+      ['outputs', 'Ausgaben', limChs.length],
+      ['ls', 'Log. Schalter', lsKeys.length],
+      ['sf', 'Spezialfunktionen', cfnKeys.length],
+      ['yaml', 'YAML-Vorschau', null]
+    ];
+    html += `<div class="section-tabs no-print">` + tabs.map(([id, label, cnt]) =>
+      `<button type="button" class="tab-pill ${sec === id ? 'active' : ''}" data-ed-sec="${id}">${esc(label)}${cnt !== null ? `<span class="tab-count">${cnt}</span>` : ''}</button>`
+    ).join('') + `</div>`;
+
+    // --- SETUP & TIMER ---
+    if (show('setup')) {
+      const hdr = root.header || (root.header = { name: '', bitmap: '' });
+      const vario = root.varioData || (root.varioData = { source: 'none', centerSilent: 0, centerMax: 0, centerMin: 0, min: -10, max: 10 });
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Setup, Telemetrie-Quellen &amp; Timer</h3></div>
+          <div class="card-body">
+            <div class="ed-grid">
+              <div class="kv-box">
+                <h4>Modell-Header &amp; Quellen</h4>
+                <div class="ed-field"><label>Modellname</label><input class="ed-input ed-med" data-ed="header.name" value="${esc(hdr.name || '')}" maxlength="${dstProf.headerNameLen}"></div>
+                <div class="ed-field"><label>Bitmap</label><input class="ed-input ed-med" data-ed="header.bitmap" value="${esc(hdr.bitmap || '')}" maxlength="${dstProf.headerBitmapLen}"></div>
+                <div class="ed-field"><label>Gas-Quelle (thrTraceSrc)</label>${etxBuildSelect('data-ed="root.thrTraceSrc"', thrGroups, root.thrTraceSrc || 'Thr')}</div>
+                <div class="ed-field"><label>Poti-Warnung</label>${etxBuildSelect('data-ed="root.potsWarnMode"', potsWarnOpts, root.potsWarnMode || 'WARN_OFF')}</div>
+                <div class="ed-field"><label>Trimmschritt</label>${etxBuildSelect('data-ed="root.trimInc" data-type="int"', trimIncOpts, root.trimInc ?? 0)}</div>
+                <div class="ed-field"><label>Trimm-Anzeige</label>${etxBuildSelect('data-ed="root.displayTrims" data-type="int"', dispTrimsOpts, root.displayTrims ?? 0)}</div>
+              </div>
+              <div class="kv-box">
+                <h4>Optionen &amp; Telemetrie-Quellen</h4>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedLimits" ${root.extendedLimits ? 'checked' : ''}> Erweiterte Wege (extendedLimits)</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedTrims" ${root.extendedTrims ? 'checked' : ''}> Erweiterte Trims (extendedTrims)</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.throttleReversed" ${root.throttleReversed ? 'checked' : ''}> Gas umgekehrt (throttleReversed)</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.disableThrottleWarning" ${root.disableThrottleWarning ? 'checked' : ''}> Gas-Warnung aus</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.disableTelemetryWarning" ${root.disableTelemetryWarning ? 'checked' : ''}> Telemetrie-Warnung aus</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.noGlobalFunctions" ${root.noGlobalFunctions ? 'checked' : ''}> Keine Globalen Funktionen</label></div>
+                <div class="ed-field"><label>Vario-Quelle</label>${etxBuildSelect('data-ed="vario.source"', telGroups, vario.source ?? 'none')}</div>
+                <div class="ed-field"><label>RSSI-Quelle</label>${etxBuildSelect('data-ed="root.rssiSource"', telGroups, root.rssiSource ?? 'none')}</div>
+                ${dstProf.hasTopbarVoltsAlt ? `
+                  <div class="ed-field"><label>Spannungs-Quelle</label>${etxBuildSelect('data-ed="root.voltsSource"', telGroups, root.voltsSource ?? 'none')}</div>
+                  <div class="ed-field"><label>H\u00f6hen-Quelle</label>${etxBuildSelect('data-ed="root.altitudeSource"', telGroups, root.altitudeSource ?? 'none')}</div>
+                ` : ''}
+              </div>
+              <div class="kv-box">
+                <h4>Timer (1–3)</h4>
+                ${[0, 1, 2].map(ti => {
+                  const t = timers[String(ti)] || { mode: 'OFF', swtch: 'NONE', name: '', start: 0 };
+                  return `
+                    <div style="border-bottom:1px solid var(--border);padding:5px 0">
+                      <div class="ed-field"><label><strong>Timer ${ti + 1}</strong> Modus</label>${etxBuildSelect(`data-ed="timer" data-idx="${ti}" data-field="mode"`, timerModeOpts, t.mode || 'OFF')}</div>
+                      <div class="ed-field"><label>Schalter</label>${etxBuildSelect(`data-ed="timer" data-idx="${ti}" data-field="swtch"`, swGroups, t.swtch || 'NONE')}</div>
+                      <div class="ed-field"><label>Name / Start (s)</label>
+                        <div style="display:flex;gap:4px">
+                          <input class="ed-input ed-short" data-ed="timer" data-idx="${ti}" data-field="name" value="${esc(t.name || '')}" maxlength="8" placeholder="Name">
+                          <input class="ed-input ed-num" type="number" min="0" data-ed="timer" data-idx="${ti}" data-field="start" value="${esc(t.start ?? 0)}">
+                        </div>
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // --- INPUTS (expoData) ---
+    if (show('inputs')) {
+      const inNames = root.inputNames || {};
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Inputs / expoData (${expoData.length})</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-expo">+ Input hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${expoData.length ? `
+              <table>
+                <thead><tr>
+                  <th>Input</th><th>In-Name</th><th>Quelle (srcRaw)</th><th>Gewicht</th><th>Offset</th>
+                  <th>Kurve</th><th>Schalter</th><th>Modus</th><th>Trimm</th><th>Zeilenname</th><th></th>
+                </tr></thead>
+                <tbody>
+                  ${expoData.map((e, idx) => {
+                    const isFirst = idx === 0 || expoData[idx - 1].chn !== e.chn;
+                    const inNm = (inNames[String(e.chn)] && inNames[String(e.chn)].val) || '';
+                    const cv = e.curve || { type: 0, value: 0 };
+                    return `<tr class="${isFirst ? 'group-first' : ''}">
+                      <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="chn" data-type="int"`, inputChOpts, e.chn)}</td>
+                      <td><input class="ed-input" style="width:52px" data-ed="inputName" data-chn="${e.chn}" value="${esc(inNm)}" maxlength="4" placeholder="Name"></td>
+                      <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="srcRaw"`, srcGroupsInput, e.srcRaw || 'NONE', { warnNone: true })}</td>
+                      <td><input class="ed-input ed-num" data-ed="expo" data-idx="${idx}" data-field="weight" data-type="gvar" value="${esc(e.weight ?? 100)}"></td>
+                      <td><input class="ed-input ed-num" data-ed="expo" data-idx="${idx}" data-field="offset" data-type="gvar" value="${esc(e.offset ?? 0)}"></td>
+                      <td style="white-space:nowrap">
+                        ${etxBuildSelect(`data-ed="expo-curve" data-idx="${idx}" data-field="type" data-type="int"`, curveTypeOpts, cv.type ?? 0)}
+                        <input class="ed-input" style="width:48px;text-align:right" data-ed="expo-curve" data-idx="${idx}" data-field="value" data-type="gvar" value="${esc(cv.value ?? 0)}">
+                      </td>
+                      <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="swtch"`, swGroups, e.swtch || 'NONE')}</td>
+                      <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="mode" data-type="int"`, modeOpts, e.mode ?? 3)}</td>
+                      <td>${etxBuildSelect(`data-ed="expo" data-idx="${idx}" data-field="trimSource" data-type="int"`, trimSrcOpts, e.trimSource ?? 0)}</td>
+                      <td><input class="ed-input ed-short" data-ed="expo" data-idx="${idx}" data-field="name" value="${esc(e.name || '')}" maxlength="6"></td>
+                      <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-expo" data-idx="${idx}" title="Zeile l\u00f6schen">\u00d7</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine Inputs definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- MIXES (mixData) ---
+    if (show('mixes')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Mischer / mixData (${mixData.length})</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-mix">+ Mischer hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${mixData.length ? `
+              <table>
+                <thead><tr>
+                  <th>Kanal</th><th>Quelle (srcRaw)</th><th>Gewicht</th><th>Offset</th>
+                  <th>Kurve</th><th>Schalter</th><th>Multiplex</th><th>Trimm</th><th>Name</th><th></th>
+                </tr></thead>
+                <tbody>
+                  ${mixData.map((mx, idx) => {
+                    const isFirst = idx === 0 || mixData[idx - 1].destCh !== mx.destCh;
+                    const cv = mx.curve || { type: 0, value: 0 };
+                    return `<tr class="${isFirst ? 'group-first' : ''}">
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="destCh" data-type="int"`, mixChOpts, mx.destCh)}</td>
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="srcRaw"`, srcGroupsAll, mx.srcRaw || 'NONE', { warnNone: true })}</td>
+                      <td><input class="ed-input ed-num" data-ed="mix" data-idx="${idx}" data-field="weight" data-type="gvar" value="${esc(mx.weight ?? 100)}"></td>
+                      <td><input class="ed-input ed-num" data-ed="mix" data-idx="${idx}" data-field="offset" data-type="gvar" value="${esc(mx.offset ?? 0)}"></td>
+                      <td style="white-space:nowrap">
+                        ${etxBuildSelect(`data-ed="mix-curve" data-idx="${idx}" data-field="type" data-type="int"`, curveTypeOpts, cv.type ?? 0)}
+                        <input class="ed-input" style="width:48px;text-align:right" data-ed="mix-curve" data-idx="${idx}" data-field="value" data-type="gvar" value="${esc(cv.value ?? 0)}">
+                      </td>
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="swtch"`, swGroups, mx.swtch || 'NONE')}</td>
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="mltpx"`, mltpxOpts, mx.mltpx || 'ADD')}</td>
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="carryTrim" data-type="int"`, onOffOpts, mx.carryTrim ?? 0)}</td>
+                      <td><input class="ed-input ed-short" data-ed="mix" data-idx="${idx}" data-field="name" value="${esc(mx.name || '')}" maxlength="6"></td>
+                      <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-mix" data-idx="${idx}" title="Mischer l\u00f6schen">\u00d7</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine Mischer definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- OUTPUTS (limitData) ---
+    if (show('outputs')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Ausgaben / limitData (${limChs.length} Kan\u00e4le)</h3>
+            <button type="button" class="ed-btn" id="edBtnToggleCh">${state.showAllChannels ? 'Nur aktive Kan\u00e4le' : 'Alle 32 Kan\u00e4le anzeigen'}</button>
+          </div>
+          <div class="card-body no-pad">
+            <table>
+              <thead><tr>
+                <th>Kanal</th><th>Name</th><th>Subtrim (offset)</th><th>Min (0.1%)</th><th>Max (0.1%)</th>
+                <th>Richtung</th><th>PPM-Mitte</th><th>Symm.</th><th>Kurve</th>
+              </tr></thead>
+              <tbody>
+                ${limChs.map(ch => {
+                  const l = limitData[String(ch)] || { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
+                  return `<tr>
+                    <td class="mono"><strong>CH${ch + 1}</strong></td>
+                    <td><input class="ed-input ed-short" data-ed="limit" data-ch="${ch}" data-field="name" value="${esc(l.name || '')}" maxlength="6"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="offset" data-type="gvar" value="${esc(l.offset ?? 0)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="min" data-type="gvar" value="${esc(l.min ?? 0)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="max" data-type="gvar" value="${esc(l.max ?? 0)}"></td>
+                    <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="revert" data-type="int"`, revOpts, l.revert ?? 0)}</td>
+                    <td><input class="ed-input ed-num" type="number" data-ed="limit" data-ch="${ch}" data-field="ppmCenter" data-type="int" value="${esc(l.ppmCenter ?? 0)}"></td>
+                    <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="symetrical" data-type="int"`, yesNoOpts, l.symetrical ?? 0)}</td>
+                    <td><input class="ed-input" style="width:48px;text-align:right" type="number" data-ed="limit" data-ch="${ch}" data-field="curve" data-type="int" value="${esc(l.curve ?? 0)}"></td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    // --- LOGICAL SWITCHES (logicalSw) ---
+    if (show('ls')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Logische Schalter / logicalSw (${lsKeys.length})</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-ls">+ Log. Schalter hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${lsKeys.length ? `
+              <table>
+                <thead><tr>
+                  <th>LS</th><th>Funktion</th><th>V1</th><th>V2</th><th>UND-Schalter</th><th>Verz. (0.1s)</th><th>Dauer (0.1s)</th><th></th>
+                </tr></thead>
+                <tbody>
+                  ${lsKeys.map(k => {
+                    const ls = logicalSw[k];
+                    const fn = ls.func || 'FUNC_VPOS';
+                    const parts = String(ls.def || '').split(',');
+                    const v1 = parts[0] || '';
+                    const v2 = parts[1] || '';
+                    const v3 = parts[2] || '';
+                    let v1Html, v2Html;
+                    if (ETX_LS_BOOL_SET.has(fn)) {
+                      v1Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="0"`, swGroups, v1 || 'NONE');
+                      v2Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="1"`, swGroups, v2 || 'NONE');
+                    } else if (fn === 'FUNC_EDGE') {
+                      v1Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="0"`, swGroups, v1 || 'NONE');
+                      v2Html = `<input class="ed-input" style="width:52px" data-ed="ls-def" data-key="${k}" data-part="1" value="${esc(v2)}" title="t1"> / <input class="ed-input" style="width:52px" data-ed="ls-def" data-key="${k}" data-part="2" value="${esc(v3)}" title="t2">`;
+                    } else if (ETX_LS_SRC2_SET.has(fn)) {
+                      v1Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="0"`, srcGroupsAll, v1 || 'NONE');
+                      v2Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="1"`, srcGroupsAll, v2 || 'NONE');
+                    } else if (fn === 'FUNC_TIMER') {
+                      v1Html = `<input class="ed-input ed-num" data-ed="ls-def" data-key="${k}" data-part="0" value="${esc(v1)}">`;
+                      v2Html = `<input class="ed-input ed-num" data-ed="ls-def" data-key="${k}" data-part="1" value="${esc(v2)}">`;
+                    } else {
+                      v1Html = etxBuildSelect(`data-ed="ls-def" data-key="${k}" data-part="0"`, srcGroupsAll, v1 || 'NONE');
+                      v2Html = `<input class="ed-input ed-num" data-ed="ls-def" data-key="${k}" data-part="1" value="${esc(v2)}">`;
+                    }
+                    return `<tr>
+                      <td class="mono"><strong>L${Number(k) + 1}</strong></td>
+                      <td>${etxBuildSelect(`data-ed="ls-func" data-key="${k}"`, lsFuncOpts, fn)}</td>
+                      <td>${v1Html}</td>
+                      <td style="white-space:nowrap">${v2Html}</td>
+                      <td>${etxBuildSelect(`data-ed="ls" data-key="${k}" data-field="andsw"`, swGroups, ls.andsw || 'NONE')}</td>
+                      <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="delay" data-type="int" value="${esc(ls.delay ?? 0)}"></td>
+                      <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="duration" data-type="int" value="${esc(ls.duration ?? 0)}"></td>
+                      <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-ls" data-key="${k}" title="L\u00f6schen">\u00d7</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine logischen Schalter definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- SPECIAL FUNCTIONS (customFn) ---
+    if (show('sf')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Spezialfunktionen / customFn (${cfnKeys.length})</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-cfn">+ Spezialfunktion hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${cfnKeys.length ? `
+              <table>
+                <thead><tr>
+                  <th>SF</th><th>Schalter</th><th>Funktion</th><th>Parameter</th><th>Aktiv / Wdh.</th><th></th>
+                </tr></thead>
+                <tbody>
+                  ${cfnKeys.map(k => {
+                    const cf = customFn[k];
+                    const fn = cf.func || 'PLAY_SOUND';
+                    const parsed = parseCfnDef(fn, cf.def);
+                    let paramHtml;
+                    if (ETX_CFN_NO_PARAM_SET.has(fn)) {
+                      paramHtml = '<span class="muted">---</span>';
+                    } else if (ETX_CFN_SRC_SET.has(fn)) {
+                      paramHtml = etxBuildSelect(`data-ed="cfn-param" data-key="${k}"`, srcGroupsAll, parsed.param || 'NONE', { warnNone: true });
+                    } else if (fn === 'PLAY_SOUND') {
+                      paramHtml = etxBuildSelect(`data-ed="cfn-param" data-key="${k}"`, cfnSoundOpts, parsed.param || 'Bp1');
+                    } else if (fn === 'RESET') {
+                      paramHtml = etxBuildSelect(`data-ed="cfn-param" data-key="${k}"`, cfnResetOpts, parsed.param || 'Tmr1');
+                    } else if (fn === 'TRAINER') {
+                      paramHtml = etxBuildSelect(`data-ed="cfn-param" data-key="${k}"`, cfnTrainerOpts, parsed.param || 'sticks');
+                    } else if (ETX_CFN_INTEXT_SET.has(fn)) {
+                      paramHtml = etxBuildSelect(`data-ed="cfn-param" data-key="${k}"`, cfnIntExtOpts, parsed.param || 'Int');
+                    } else {
+                      paramHtml = `<input class="ed-input ed-med" data-ed="cfn-param" data-key="${k}" value="${esc(parsed.param)}">`;
+                    }
+                    const actHtml = parsed.isPlay
+                      ? etxBuildSelect(`data-ed="cfn-repeat" data-key="${k}"`, cfnRepeatOpts, parsed.repeat || '1x')
+                      : `<label class="ed-check"><input type="checkbox" data-ed="cfn-active" data-key="${k}" ${parsed.active ? 'checked' : ''}> Aktiv</label>`;
+                    return `<tr>
+                      <td class="mono"><strong>SF${Number(k) + 1}</strong></td>
+                      <td>${etxBuildSelect(`data-ed="cfn" data-key="${k}" data-field="swtch"`, swGroups, cf.swtch || 'NONE', { warnNone: true })}</td>
+                      <td>${etxBuildSelect(`data-ed="cfn-func" data-key="${k}"`, cfnFuncOpts, fn)}</td>
+                      <td>${paramHtml}</td>
+                      <td>${actHtml}</td>
+                      <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-cfn" data-key="${k}" title="L\u00f6schen">\u00d7</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine Spezialfunktionen definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- YAML PREVIEW ---
+    if (show('yaml')) {
+      const yml = toYaml(root) + '\n';
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Live EdgeTX-YAML-Vorschau (${esc(dstProf.label)})</h3>
+            <button type="button" class="ed-btn" id="edBtnCopyYaml">YAML kopieren</button>
+          </div>
+          <div class="card-body no-pad">
+            <pre class="yaml-preview" id="edYamlPreview">${esc(yml)}</pre>
+          </div>
+        </div>`;
+    }
+
+    return html;
+  }
+
+  function wireEdgeTxEditor(view, model, entry, dstProf) {
+    const root = entry.root;
+
+    const markDirty = (rerender = false) => {
+      entry.dirty = true;
+      const pre = $('edYamlPreview');
+      if (pre) pre.textContent = toYaml(root) + '\n';
+      const noneCount = countUnmappedNone(root);
+      const badge = $('edNoneBadge');
+      if (badge) {
+        badge.textContent = noneCount > 0 ? `${noneCount} \u00d7 NONE (pr\u00fcfen)` : 'Alle Quellen zugeordnet';
+        badge.className = `badge ${noneCount > 0 ? 'badge-amber' : 'badge-green'}`;
+      }
+      const resetBtn = $('edBtnReset');
+      if (resetBtn) resetBtn.disabled = false;
+      renderSidebar();
+      if (rerender) renderMain();
+    };
+
+    view.querySelectorAll('[data-ed-sec]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.editorSection = btn.dataset.edSec;
+        renderMain();
+      });
+    });
+
+    const resetBtn = $('edBtnReset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        resetEdgeTxEntry(model, dstProf.key);
+        renderAll();
+      });
+    }
+    const expBtn = $('edBtnExport');
+    if (expBtn) {
+      expBtn.addEventListener('click', () => $('btnExportYaml').click());
+    }
+    const toggleChBtn = $('edBtnToggleCh');
+    if (toggleChBtn) {
+      toggleChBtn.addEventListener('click', () => {
+        state.showAllChannels = !state.showAllChannels;
+        renderMain();
+      });
+    }
+    const copyBtn = $('edBtnCopyYaml');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const txt = toYaml(root) + '\n';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => {
+            copyBtn.textContent = 'Kopiert!';
+            setTimeout(() => { copyBtn.textContent = 'YAML kopieren'; }, 1400);
+          });
+        }
+      });
+    }
+
+    // Add / delete row buttons
+    view.querySelectorAll('[data-ed-act]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.edAct;
+        if (act === 'add-expo') {
+          if (!root.expoData) root.expoData = [];
+          const used = new Set(root.expoData.map(e => e.chn));
+          let freeCh = 0;
+          for (let i = 0; i < 32; i++) { if (!used.has(i)) { freeCh = i; break; } }
+          root.expoData.push({
+            srcRaw: 'Rud', scale: 0, mode: 3, chn: freeCh, swtch: 'NONE',
+            flightModes: '000000000', weight: 100, offset: 0,
+            curve: { type: 0, value: 0 }, trimSource: 0, name: ''
+          });
+          markDirty(true);
+        } else if (act === 'del-expo') {
+          const idx = parseInt(btn.dataset.idx, 10);
+          if (root.expoData && idx >= 0 && idx < root.expoData.length) {
+            const removedCh = root.expoData[idx].chn;
+            root.expoData.splice(idx, 1);
+            if (!root.expoData.length) delete root.expoData;
+            if (root.inputNames && !(root.expoData || []).some(e => e.chn === removedCh)) {
+              delete root.inputNames[String(removedCh)];
+              if (!Object.keys(root.inputNames).length) delete root.inputNames;
+            }
+            markDirty(true);
+          }
+        } else if (act === 'add-mix') {
+          if (!root.mixData) root.mixData = [];
+          root.mixData.push({
+            destCh: 0, srcRaw: 'I0', weight: 100, swtch: 'NONE',
+            curve: { type: 0, value: 0 }, delayPrec: 0, delayUp: 0, delayDown: 0,
+            speedPrec: 0, speedUp: 0, speedDown: 0, carryTrim: 0, mltpx: 'ADD',
+            mixWarn: 0, flightModes: '000000000', offset: 0, name: ''
+          });
+          markDirty(true);
+        } else if (act === 'del-mix') {
+          const idx = parseInt(btn.dataset.idx, 10);
+          if (root.mixData && idx >= 0 && idx < root.mixData.length) {
+            root.mixData.splice(idx, 1);
+            if (!root.mixData.length) delete root.mixData;
+            markDirty(true);
+          }
+        } else if (act === 'add-ls') {
+          if (!root.logicalSw) root.logicalSw = {};
+          let freeK = null;
+          for (let i = 0; i < 64; i++) { if (!root.logicalSw[String(i)]) { freeK = String(i); break; } }
+          if (freeK !== null) {
+            root.logicalSw[freeK] = {
+              func: 'FUNC_VPOS', def: 'Thr,0', delay: 0, duration: 0,
+              andsw: 'NONE', lsPersist: 0, lsState: 0
+            };
+            markDirty(true);
+          }
+        } else if (act === 'del-ls') {
+          const k = btn.dataset.key;
+          if (root.logicalSw && root.logicalSw[k]) {
+            delete root.logicalSw[k];
+            if (!Object.keys(root.logicalSw).length) delete root.logicalSw;
+            markDirty(true);
+          }
+        } else if (act === 'add-cfn') {
+          if (!root.customFn) root.customFn = {};
+          let freeK = null;
+          for (let i = 0; i < 64; i++) { if (!root.customFn[String(i)]) { freeK = String(i); break; } }
+          if (freeK !== null) {
+            root.customFn[freeK] = { swtch: 'ON', func: 'PLAY_SOUND', def: 'Bp1,1,1x' };
+            markDirty(true);
+          }
+        } else if (act === 'del-cfn') {
+          const k = btn.dataset.key;
+          if (root.customFn && root.customFn[k]) {
+            delete root.customFn[k];
+            if (!Object.keys(root.customFn).length) delete root.customFn;
+            markDirty(true);
+          }
+        }
+      });
+    });
+
+    // Field changes (replace previous handler so re-renders never stack listeners)
+    view.onchange = e => {
+      const el = e.target;
+      const ed = el && el.dataset && el.dataset.ed;
+      if (!ed) return;
+
+      const parseVal = () => {
+        if (el.type === 'checkbox') return el.checked ? 1 : 0;
+        const tp = el.dataset.type;
+        if (tp === 'int') return parseInt(el.value, 10) || 0;
+        if (tp === 'gvar') return parseNumOrGvar(el.value);
+        return el.value;
+      };
+
+      if (ed === 'header.name') {
+        root.header.name = el.value;
+        markDirty(false);
+      } else if (ed === 'header.bitmap') {
+        root.header.bitmap = el.value;
+        markDirty(false);
+      } else if (ed.startsWith('root.')) {
+        const key = ed.slice(5);
+        let v = parseVal();
+        if ((key === 'rssiSource' || key === 'voltsSource' || key === 'altitudeSource') && v !== 'none') {
+          v = parseInt(v, 10);
+        }
+        root[key] = v;
+        markDirty(false);
+      } else if (ed === 'vario.source') {
+        if (!root.varioData) root.varioData = { source: 'none', centerSilent: 0, centerMax: 0, centerMin: 0, min: -10, max: 10 };
+        root.varioData.source = el.value === 'none' ? 'none' : parseInt(el.value, 10);
+        markDirty(false);
+      } else if (ed === 'timer') {
+        const ti = el.dataset.idx;
+        const field = el.dataset.field;
+        if (!root.timers) root.timers = {};
+        if (!root.timers[ti]) {
+          root.timers[ti] = {
+            swtch: 'NONE', mode: 'OFF', name: '', minuteBeep: 0, countdownBeep: 0,
+            start: 0, persistent: 0, countdownStart: 0, value: 0, showElapsed: 0, extraHaptic: 0
+          };
+        }
+        root.timers[ti][field] = field === 'start' ? (parseInt(el.value, 10) || 0) : el.value;
+        if (root.timers[ti].mode === 'OFF' && !root.timers[ti].start && !root.timers[ti].name && root.timers[ti].swtch === 'NONE') {
+          delete root.timers[ti];
+          if (!Object.keys(root.timers).length) delete root.timers;
+        }
+        markDirty(false);
+      } else if (ed === 'expo') {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (root.expoData && root.expoData[idx]) {
+          root.expoData[idx][field] = parseVal();
+          if (field === 'srcRaw') el.classList.toggle('ed-warn', el.value === 'NONE');
+          markDirty(field === 'chn');
+        }
+      } else if (ed === 'expo-curve') {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (root.expoData && root.expoData[idx]) {
+          if (!root.expoData[idx].curve) root.expoData[idx].curve = { type: 0, value: 0 };
+          root.expoData[idx].curve[field] = parseVal();
+          markDirty(false);
+        }
+      } else if (ed === 'inputName') {
+        const chn = el.dataset.chn;
+        const nm = el.value.trim();
+        if (nm) {
+          if (!root.inputNames) root.inputNames = {};
+          root.inputNames[chn] = { val: nm };
+        } else if (root.inputNames) {
+          delete root.inputNames[chn];
+          if (!Object.keys(root.inputNames).length) delete root.inputNames;
+        }
+        markDirty(false);
+      } else if (ed === 'mix') {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (root.mixData && root.mixData[idx]) {
+          root.mixData[idx][field] = parseVal();
+          if (field === 'srcRaw') el.classList.toggle('ed-warn', el.value === 'NONE');
+          markDirty(field === 'destCh');
+        }
+      } else if (ed === 'mix-curve') {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (root.mixData && root.mixData[idx]) {
+          if (!root.mixData[idx].curve) root.mixData[idx].curve = { type: 0, value: 0 };
+          root.mixData[idx].curve[field] = parseVal();
+          markDirty(false);
+        }
+      } else if (ed === 'limit') {
+        const ch = el.dataset.ch;
+        const field = el.dataset.field;
+        if (!root.limitData) root.limitData = {};
+        if (!root.limitData[ch]) {
+          root.limitData[ch] = { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
+        }
+        root.limitData[ch][field] = parseVal();
+        markDirty(false);
+      } else if (ed === 'ls') {
+        const k = el.dataset.key;
+        const field = el.dataset.field;
+        if (root.logicalSw && root.logicalSw[k]) {
+          root.logicalSw[k][field] = parseVal();
+          markDirty(false);
+        }
+      } else if (ed === 'ls-func') {
+        const k = el.dataset.key;
+        if (root.logicalSw && root.logicalSw[k]) {
+          const fn = el.value;
+          root.logicalSw[k].func = fn;
+          if (ETX_LS_BOOL_SET.has(fn)) root.logicalSw[k].def = 'NONE,NONE';
+          else if (fn === 'FUNC_EDGE') root.logicalSw[k].def = 'NONE,0,-';
+          else if (ETX_LS_SRC2_SET.has(fn)) root.logicalSw[k].def = 'Thr,Ail';
+          else if (fn === 'FUNC_TIMER') root.logicalSw[k].def = '10,10';
+          else root.logicalSw[k].def = 'Thr,0';
+          markDirty(true);
+        }
+      } else if (ed === 'ls-def') {
+        const k = el.dataset.key;
+        const part = parseInt(el.dataset.part, 10);
+        if (root.logicalSw && root.logicalSw[k]) {
+          const parts = String(root.logicalSw[k].def || '').split(',');
+          while (parts.length <= part) parts.push('');
+          parts[part] = el.value;
+          root.logicalSw[k].def = parts.join(',');
+          markDirty(false);
+        }
+      } else if (ed === 'cfn') {
+        const k = el.dataset.key;
+        const field = el.dataset.field;
+        if (root.customFn && root.customFn[k]) {
+          root.customFn[k][field] = el.value;
+          if (field === 'swtch') el.classList.toggle('ed-warn', el.value === 'NONE');
+          markDirty(false);
+        }
+      } else if (ed === 'cfn-func') {
+        const k = el.dataset.key;
+        if (root.customFn && root.customFn[k]) {
+          const fn = el.value;
+          root.customFn[k].func = fn;
+          root.customFn[k].def = buildCfnDef(fn, defaultCfnParam(fn), 1, '1x');
+          markDirty(true);
+        }
+      } else if (ed === 'cfn-param' || ed === 'cfn-active' || ed === 'cfn-repeat') {
+        const k = el.dataset.key;
+        if (root.customFn && root.customFn[k]) {
+          const fn = root.customFn[k].func;
+          const p = parseCfnDef(fn, root.customFn[k].def);
+          if (ed === 'cfn-param') {
+            p.param = el.value;
+            if (ETX_CFN_SRC_SET.has(fn)) el.classList.toggle('ed-warn', el.value === 'NONE');
+          } else if (ed === 'cfn-active') {
+            p.active = el.checked ? 1 : 0;
+          } else if (ed === 'cfn-repeat') {
+            p.repeat = el.value;
+          }
+          root.customFn[k].def = buildCfnDef(fn, p.param, p.active, p.repeat);
+          markDirty(false);
+        }
+      }
+    };
+  }
+
   function renderSidebar() {
     if (!state.parsed) return;
     const { radio, models } = state.parsed;
@@ -3098,11 +4089,14 @@
 
     html += filtered.map(m => {
       const isCurr = radio && m.slot === radio.currModelSlot;
+      const byT = etxEdits.get(m);
+      const isDirty = !!(byT && byT[radioProfile] && byT[radioProfile].dirty);
       return `
         <button class="nav-item ${state.selected === m.slot ? 'active' : ''}" data-select="${m.slot}">
           <div class="nav-item-top">
             <span class="nav-slot">#${String(m.slot).padStart(2, '0')}</span>
             <span class="nav-name">${esc(m.displayName)}</span>
+            ${isDirty ? '<span class="badge badge-purple" style="font-size:10px;padding:0 5px">Ed.</span>' : ''}
             ${isCurr ? '<span class="badge badge-green" style="font-size:10px;padding:0 5px">Aktiv</span>' : ''}
           </div>
           <div class="nav-stats">
@@ -3140,24 +4134,40 @@
       view.innerHTML = '<div class="empty-note">Keine Modelle in dieser Datei gefunden.</div>';
       return;
     }
-    view.innerHTML = renderModelSectionsHtml(model, {
-      filter: state.sectionFilter,
-      showAllChannels: state.showAllChannels
-    });
 
-    view.querySelectorAll('.tab-pill').forEach(btn => {
+    const dstProf = PROFILES[radioProfile] || PROFILES.x9e;
+    const entry = getEdgeTxEntry(model, radioProfile);
+
+    if (state.viewMode === 'editor') {
+      view.innerHTML = renderEdgeTxEditorHtml(model, entry, dstProf);
+      wireEdgeTxEditor(view, model, entry, dstProf);
+    } else {
+      view.onchange = null;
+      view.innerHTML = renderViewModeBar(dstProf, entry) + renderModelSectionsHtml(model, {
+        filter: state.sectionFilter,
+        showAllChannels: state.showAllChannels
+      });
+      view.querySelectorAll('.tab-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sectionFilter = btn.dataset.sec;
+          renderMain();
+        });
+      });
+      const toggleBtn = $('btnToggleChannels');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          state.showAllChannels = !state.showAllChannels;
+          renderMain();
+        });
+      }
+    }
+
+    view.querySelectorAll('[data-view-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.sectionFilter = btn.dataset.sec;
+        state.viewMode = btn.dataset.viewMode === 'editor' ? 'editor' : 'viewer';
         renderMain();
       });
     });
-    const toggleBtn = $('btnToggleChannels');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => {
-        state.showAllChannels = !state.showAllChannels;
-        renderMain();
-      });
-    }
   }
 
   function renderAll() {
@@ -3326,6 +4336,7 @@
     $('btnExportYaml').textContent = `EdgeTX YAML (${radioProfile === 'tx16s' ? 'TX16S' : 'X9E'})`;
     $('btnExportYaml').title = `Aktuelles Modell als EdgeTX 2.12.6 YAML f\u00fcr ${label} exportieren`;
     $('btnExportYamlAll').title = `Alle Modelle als EdgeTX-2.12.6-ZIP f\u00fcr ${label} exportieren`;
+    if (state.parsed) renderAll();
   }
 
   document.querySelectorAll('[data-radio-profile]').forEach(btn => {
@@ -3409,18 +4420,18 @@
   $('btnExportYaml').addEventListener('click', () => {
     if (!state.parsed || !state.parsed.models.length) return;
     const model = state.parsed.models.find(m => m.slot === state.selected) || state.parsed.models[0];
-    const raw = modelRawBytes.get(model);
-    if (!raw) return;
-    const yml = modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile);
-    downloadBlob(new Blob([yml], { type: 'text/yaml;charset=utf-8' }), sanitizeModelFilename(model.name, model.slot));
+    if (!modelRawBytes.get(model)) return;
+    const entry = getEdgeTxEntry(model, radioProfile);
+    const yml = toYaml(entry.root) + '\n';
+    const outName = (entry.root && entry.root.header && entry.root.header.name) || model.name;
+    downloadBlob(new Blob([yml], { type: 'text/yaml;charset=utf-8' }), sanitizeModelFilename(outName, model.slot));
   });
 
   $('btnExportYamlAll').addEventListener('click', () => {
     if (!state.parsed || !state.parsed.models.length) return;
     const entries = state.parsed.models.map((m, idx) => {
-      const raw = modelRawBytes.get(m);
       const fname = `MODELS/model${String(idx + 1).padStart(2, '0')}.yml`;
-      return { name: fname, content: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, radioProfile) };
+      return { name: fname, content: exportModelEdgeTxYaml(m, radioProfile) };
     });
     const zipBlob = buildZip(entries);
     const base = (state.filename.replace(/\.[^.]+$/, '') || 'opentx') + `-edgetx-${radioProfile}-models.zip`;
@@ -3470,6 +4481,11 @@
   // Expose helpers for automated testing if needed
   window.__opentxLoadBuffer = loadBuffer;
   window.__opentxSetRadioProfile = setRadioProfile;
+  window.__opentxGetEdgeTxEntry = (slot, targetKey = radioProfile) => {
+    if (!state.parsed) return null;
+    const m = state.parsed.models.find(x => x.slot === slot) || state.parsed.models[0];
+    return m ? getEdgeTxEntry(m, targetKey) : null;
+  };
   window.__opentxExportAllYaml = (targetKey = radioProfile) => {
     if (!state.parsed) return [];
     return state.parsed.models.map(m => {
@@ -3480,7 +4496,7 @@
         srcProfile: raw.profileKey,
         targetProfile: targetKey,
         filename: sanitizeModelFilename(m.name, m.slot),
-        yaml: modelBytesToEdgeTxYaml(raw.bytes, raw.profileKey, targetKey)
+        yaml: exportModelEdgeTxYaml(m, targetKey)
       };
     });
   };
