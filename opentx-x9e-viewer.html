@@ -3203,13 +3203,14 @@
     return `<select class="${cls}" ${attrs}>${body}</select>`;
   }
 
-  function etxSourceGroups(dstProf, root, includeInputs = true) {
-    const groups = [
-      { label: 'Leer', items: [['NONE', '--- (NONE)']] },
+  function etxSourceGroups(dstProf, root, includeInputs = true, allowNone = true) {
+    const groups = [];
+    if (allowNone) groups.push({ label: 'Leer', items: [['NONE', '--- (NONE)']] });
+    groups.push(
       { label: 'Kn\u00fcppel', items: ETX_STICKS.map(s => [s, s]) },
       { label: 'Potis & Slider', items: dstProf.etxPotSlider.map(p => [p, p]) },
       { label: 'Schalter', items: Array.from(dstProf.swLetters).map(c => ['S' + c, 'S' + c]) }
-    ];
+    );
     if (includeInputs) {
       const inNames = root.inputNames || {};
       const inItems = [];
@@ -3381,8 +3382,9 @@
     const root = entry.root;
     const sec = state.editorSection || 'all';
     const show = s => sec === 'all' || sec === s;
-    const srcGroupsInput = etxSourceGroups(dstProf, root, false);
-    const srcGroupsAll = etxSourceGroups(dstProf, root, true);
+    const srcGroupsInput = etxSourceGroups(dstProf, root, false, true);
+    const srcGroupsMix = etxSourceGroups(dstProf, root, true, false);
+    const srcGroupsAll = etxSourceGroups(dstProf, root, true, true);
     const swGroups = etxSwitchGroups(dstProf, root);
     const thrGroups = etxThrTraceGroups(dstProf);
     const telGroups = etxTelemSensorGroups(root);
@@ -3574,7 +3576,7 @@
                     const cv = mx.curve || { type: 0, value: 0 };
                     return `<tr class="${isFirst ? 'group-first' : ''}">
                       <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="destCh" data-type="int"`, mixChOpts, mx.destCh)}</td>
-                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="srcRaw"`, srcGroupsAll, mx.srcRaw || 'NONE', { warnNone: true })}</td>
+                      <td>${etxBuildSelect(`data-ed="mix" data-idx="${idx}" data-field="srcRaw"`, srcGroupsMix, mx.srcRaw || 'NONE', { warnNone: true })}</td>
                       <td><input class="ed-input ed-num" data-ed="mix" data-idx="${idx}" data-field="weight" data-type="gvar" value="${esc(mx.weight ?? 100)}"></td>
                       <td><input class="ed-input ed-num" data-ed="mix" data-idx="${idx}" data-field="offset" data-type="gvar" value="${esc(mx.offset ?? 0)}"></td>
                       <td style="white-space:nowrap">
