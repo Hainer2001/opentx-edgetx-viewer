@@ -76,6 +76,15 @@
     display: inline-flex; border-radius: 7px; overflow: hidden;
     border: 1px solid #334155; background: #1e293b;
   }
+  .radio-select {
+    padding: 6px 10px; border-radius: 7px; border: 1px solid #334155;
+    background: #1e293b; color: #f8fafc; font-size: 13px; font-weight: 500;
+    cursor: pointer; outline: none;
+  }
+  .radio-select:hover, .radio-select:focus { border-color: var(--accent); }
+  .radio-select-light {
+    border-color: var(--border-strong); background: var(--surface); color: var(--text);
+  }
   .mode-switch button {
     border: none; background: transparent; color: #cbd5e1; padding: 6px 10px;
     font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.12s, color 0.12s;
@@ -332,10 +341,10 @@
   <div class="topbar-actions">
     <input type="file" id="fileInput" accept=".bin,.eepe,.yml,.yaml" multiple style="display:none">
     <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none">
-    <div class="mode-switch" role="group" aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
-      <button type="button" id="radioTopX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
-      <button type="button" id="radioTopTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
-    </div>
+    <select id="radioTopSelect" class="radio-select" data-radio-select aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
+      <option value="x9e">FrSky X9E</option>
+      <option value="tx16s">RadioMaster TX16S</option>
+    </select>
     <div class="mode-switch" role="group" aria-label="Lademodus">
       <button type="button" id="modeTopFile" class="active" data-load-mode="file">Einzelmodell</button>
       <button type="button" id="modeTopFolder" data-load-mode="folder">Ordner</button>
@@ -374,10 +383,10 @@
         <h2 id="dropTitle">OpenTX 2.2 / 2.3 Modell, Backup oder EdgeTX-YAML laden</h2>
         <p>Wähle Sender (<strong>FrSky X9E</strong> oder <strong>RadioMaster TX16S</strong>) sowie Datei- oder Ordner-Modus — oder ziehe <code>.bin</code>-/<code>.yml</code>-Dateien direkt hierher.</p>
         <div class="dropzone-actions">
-          <div class="mode-switch mode-switch-light" role="group" aria-label="Sender-Auswahl">
-            <button type="button" id="radioDropX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
-            <button type="button" id="radioDropTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
-          </div>
+          <select id="radioDropSelect" class="radio-select radio-select-light" data-radio-select aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
+            <option value="x9e">FrSky X9E</option>
+            <option value="tx16s">RadioMaster TX16S</option>
+          </select>
           <div class="mode-switch mode-switch-light" role="group" aria-label="Lademodus">
             <button type="button" id="modeDropFile" class="active" data-load-mode="file">Einzelmodell / Datei</button>
             <button type="button" id="modeDropFolder" data-load-mode="folder">Ganzer Ordner</button>
@@ -5235,8 +5244,8 @@
   function setRadioProfile(key) {
     radioProfile = key === 'tx16s' ? 'tx16s' : 'x9e';
     const label = PROFILES[radioProfile].label;
-    document.querySelectorAll('[data-radio-profile]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.radioProfile === radioProfile);
+    document.querySelectorAll('[data-radio-select]').forEach(sel => {
+      sel.value = radioProfile;
     });
     $('btnExportYaml').textContent = `EdgeTX YAML (${radioProfile === 'tx16s' ? 'TX16S' : 'X9E'})`;
     $('btnExportYaml').title = `Aktuelles Modell als EdgeTX 2.12.6 YAML f\u00fcr ${label} exportieren`;
@@ -5244,10 +5253,11 @@
     if (state.parsed) renderAll();
   }
 
-  document.querySelectorAll('[data-radio-profile]').forEach(btn => {
-    btn.addEventListener('click', e => {
+  document.querySelectorAll('[data-radio-select]').forEach(sel => {
+    sel.addEventListener('click', e => e.stopPropagation());
+    sel.addEventListener('change', e => {
       e.stopPropagation();
-      setRadioProfile(btn.dataset.radioProfile);
+      setRadioProfile(sel.value);
     });
   });
 
