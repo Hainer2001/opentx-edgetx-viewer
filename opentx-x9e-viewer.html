@@ -3933,7 +3933,7 @@
           const s = String(el.value ?? '').trim();
           if (/^-?GV[1-9]$/i.test(s)) return s.toUpperCase();
           const n = parseFloat(s.replace(',', '.'));
-          return Number.isFinite(n) ? Math.round(n * 10) : 0;
+          return Number.isFinite(n) ? Math.round(n * 10) : null;
         }
         return el.value;
       };
@@ -4025,8 +4025,14 @@
           root.limitData[ch] = { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
         }
         let v = parseVal();
-        if (field === 'min' && typeof v === 'number') v = v + 1000;
-        else if (field === 'max' && typeof v === 'number') v = v - 1000;
+        if (v === null) {
+          v = 0;
+          el.value = field === 'min' ? '-100.0' : field === 'max' ? '100.0' : '0.0';
+        } else if (field === 'min' && typeof v === 'number') {
+          v = v + 1000;
+        } else if (field === 'max' && typeof v === 'number') {
+          v = v - 1000;
+        }
         root.limitData[ch][field] = v;
         markDirty(false);
       } else if (ed === 'ls') {
