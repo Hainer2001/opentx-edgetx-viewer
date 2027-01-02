@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  OpenTX 2.3 FrSky Taranis X9E Modell-Viewer
+  OpenTx_2_EdgeTX_VE — OpenTX 2.2/2.3 Modell-Viewer & EdgeTX-Editor
   Copyright (C) Hainer2001
   License: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 -->
@@ -8,7 +8,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OpenTX 2.3 Modell-Viewer &amp; EdgeTX-Editor v1.3 (FrSky X9E / RadioMaster TX16S)</title>
+<title>OpenTx_2_EdgeTX_VE v1.4 — OpenTX 2.2/2.3 Viewer &amp; EdgeTX-Editor</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -75,6 +75,15 @@
   .mode-switch {
     display: inline-flex; border-radius: 7px; overflow: hidden;
     border: 1px solid #334155; background: #1e293b;
+  }
+  .radio-select {
+    padding: 6px 10px; border-radius: 7px; border: 1px solid #334155;
+    background: #1e293b; color: #f8fafc; font-size: 13px; font-weight: 500;
+    cursor: pointer; outline: none;
+  }
+  .radio-select:hover, .radio-select:focus { border-color: var(--accent); }
+  .radio-select-light {
+    border-color: var(--border-strong); background: var(--surface); color: var(--text);
   }
   .mode-switch button {
     border: none; background: transparent; color: #cbd5e1; padding: 6px 10px;
@@ -325,22 +334,22 @@
 
 <header class="topbar">
   <div class="topbar-left">
-    <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Editor</h1>
-    <span id="appVersion" class="version-badge" title="Programmversion (wird pro Pull Request hochgezählt)">v1.3</span>
+    <h1 id="appTitle">OpenTx_2_EdgeTX_VE</h1>
+    <span id="appVersion" class="version-badge" title="Programmversion (wird pro Pull Request hochgezählt)">v1.4</span>
     <span id="fileBadge" class="file-badge" style="display:none"></span>
   </div>
   <div class="topbar-actions">
-    <input type="file" id="fileInput" accept=".bin,.eepe" multiple style="display:none">
+    <input type="file" id="fileInput" accept=".bin,.eepe,.yml,.yaml" multiple style="display:none">
     <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none">
-    <div class="mode-switch" role="group" aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
-      <button type="button" id="radioTopX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
-      <button type="button" id="radioTopTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
-    </div>
+    <select id="radioTopSelect" class="radio-select" data-radio-select aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
+      <option value="x9e">FrSky X9E</option>
+      <option value="tx16s">RadioMaster TX16S</option>
+    </select>
     <div class="mode-switch" role="group" aria-label="Lademodus">
       <button type="button" id="modeTopFile" class="active" data-load-mode="file">Einzelmodell</button>
       <button type="button" id="modeTopFolder" data-load-mode="folder">Ordner</button>
     </div>
-    <button class="btn btn-primary" id="btnLoad">Datei laden (.bin)</button>
+    <button class="btn btn-primary" id="btnLoad">Datei laden (.bin / .yml)</button>
     <button class="btn btn-dark" id="btnPrintOne" disabled>Modell drucken / PDF</button>
     <button class="btn btn-dark" id="btnPrintAll" disabled>Alle Modelle drucken</button>
     <button class="btn btn-primary" id="btnExportYaml" disabled title="Aktuelles Modell als EdgeTX 2.12 YAML (modelXX.yml) exportieren">EdgeTX YAML (.yml)</button>
@@ -350,7 +359,7 @@
 </header>
 
 <div id="dragOverlay" class="drag-overlay">
-  <div class="drag-overlay-box">OpenTX X9E Backup-Datei (.bin) hier ablegen</div>
+  <div class="drag-overlay-box">OpenTX-Datei (.bin) oder EdgeTX-YAML (.yml / .yaml) hier ablegen</div>
 </div>
 
 <div class="app-shell">
@@ -371,13 +380,13 @@
     <div id="emptyState" class="dropzone-wrap">
       <div id="dropzone" class="dropzone">
         <div class="dropzone-icon">&#128225;</div>
-        <h2 id="dropTitle">OpenTX 2.3 Backup, Einzelmodell oder Ordner laden</h2>
-        <p>Wähle Sender (<strong>FrSky X9E</strong> oder <strong>RadioMaster TX16S</strong>) sowie Datei- oder Ordner-Modus — oder ziehe Dateien/Ordner direkt hierher.</p>
+        <h2 id="dropTitle">OpenTX 2.2 / 2.3 Modell, Backup oder EdgeTX-YAML laden</h2>
+        <p>Wähle Sender (<strong>FrSky X9E</strong> oder <strong>RadioMaster TX16S</strong>) sowie Datei- oder Ordner-Modus — oder ziehe <code>.bin</code>-/<code>.yml</code>-Dateien direkt hierher.</p>
         <div class="dropzone-actions">
-          <div class="mode-switch mode-switch-light" role="group" aria-label="Sender-Auswahl">
-            <button type="button" id="radioDropX9E" class="active" data-radio-profile="x9e">FrSky X9E</button>
-            <button type="button" id="radioDropTX16S" data-radio-profile="tx16s">RadioMaster TX16S</button>
-          </div>
+          <select id="radioDropSelect" class="radio-select radio-select-light" data-radio-select aria-label="Sender-Auswahl" title="Sender-Profil (Eingabe &amp; EdgeTX-Ziel)">
+            <option value="x9e">FrSky X9E</option>
+            <option value="tx16s">RadioMaster TX16S</option>
+          </select>
           <div class="mode-switch mode-switch-light" role="group" aria-label="Lademodus">
             <button type="button" id="modeDropFile" class="active" data-load-mode="file">Einzelmodell / Datei</button>
             <button type="button" id="modeDropFolder" data-load-mode="folder">Ganzer Ordner</button>
@@ -386,9 +395,9 @@
         </div>
         <div class="dropzone-hint">
           100% lokal im Browser — es werden keine Daten hochgeladen.<br>
-          <strong>FrSky X9E:</strong> EEPROM-Backup (32 KB), SD-Einzelmodell (<code>otx5</code>) oder 6614-Byte-Modell.<br>
+          <strong>FrSky X9E:</strong> EEPROM-Backup (32 KB), SD-Einzelmodell OpenTX 2.2 &amp; 2.3 (<code>otx5</code>, v218/v219) oder Rohdaten (6520 / 6614 B).<br>
           <strong>RadioMaster TX16S:</strong> SD-Einzelmodell (<code>MODELS/modelXX.bin</code>, <code>otx8</code>/<code>otx7</code>, 9736 Bytes).<br>
-          <strong>EdgeTX-Export:</strong> Konvertiert in <strong>EdgeTX 2.12.6 YAML</strong> für den oben gewählten Ziel-Sender.
+          <strong>EdgeTX YAML:</strong> Vorhandene <code>.yml</code> / <code>.yaml</code>-Modelldateien direkt im <strong>EdgeTX-Editor</strong> öffnen, bearbeiten und wieder exportieren.
         </div>
       </div>
     </div>
@@ -414,7 +423,7 @@
 
   const STICK_NAMES_DE = ['Sei (Rud)', 'H\u00f6h (Ele)', 'Gas (Thr)', 'Que (Ail)'];
   const STICK_SHORT = ['Rud', 'Ele', 'Thr', 'Ail'];
-  const POT_SLIDER_NAMES = ['S1', 'S2', 'S3', 'S4', 'LS', 'RS', 'LCS', 'RCS'];
+  const POT_SLIDER_NAMES = ['F1', 'F2', 'F3', 'F4', 'S1', 'S2', 'LS', 'RS'];
   const TRIM_NAMES = ['TrmR', 'TrmE', 'TrmT', 'TrmA'];
   const TRIM_SW_NAMES = ['tRl', 'tRr', 'tEd', 'tEu', 'tTd', 'tTu', 'tAl', 'tAr'];
 
@@ -759,24 +768,163 @@
       buf[5] === 0x4D; // 'M'
   }
 
+  function convertX9eModel218To219(buf218) {
+    // Converts OpenTX 2.2 (EEPROM_VER 218, 6520 bytes) FrSky X9E ModelData -> OpenTX 2.3 (ver 219, 6614 bytes)
+    const out = new Uint8Array(6614);
+    const dvIn = new DataView(buf218.buffer, buf218.byteOffset, buf218.byteLength);
+    const dvOut = new DataView(out.buffer);
+    const O218 = buildOffsets([
+      ['header', 24], ['timers', 3 * 16], ['flags1', 2], ['beepANACenter', 2],
+      ['mixData', 64 * 22], ['limitData', 32 * 13], ['expoData', 64 * 19],
+      ['curves', 32 * 4], ['points', 512], ['logicalSw', 64 * 9], ['customFn', 64 * 11],
+      ['swashR', 8], ['flightModeData', 9 * 40], ['thrTraceSrc', 1],
+      ['switchWarningState', 8], ['switchWarningEnable', 4], ['gvars', 9 * 7],
+      ['voltsSource', 1], ['altitudeSource', 1], ['screensType', 1], ['screens', 4 * 24],
+      ['varioData', 5], ['rssiAlarms', 2], ['flags2', 1], ['moduleData', 3 * 70],
+      ['scriptsData', 7 * 24], ['inputNames', 32 * 4], ['potsWarnEnabled', 1],
+      ['potsWarnPosition', 8], ['telemetrySensors', 32 * 13], ['toplcdTimer', 1], ['view', 1]
+    ], 6520);
+    const O219 = M_OFF_X9E;
+
+    // header, timers, flags1, beepANACenter (0..76)
+    out.set(buf218.subarray(0, 76), 0);
+
+    // mixData: 22 -> 20 bytes (name[8] -> name[6])
+    for (let i = 0; i < 64; i++) {
+      out.set(buf218.subarray(O218.mixData + i * 22, O218.mixData + i * 22 + 20), O219.mixData + i * 20);
+    }
+
+    // limitData: 32 * 13 identical
+    out.set(buf218.subarray(O218.limitData, O218.limitData + 32 * 13), O219.limitData);
+
+    // expoData: 19 -> 17 bytes (0..7 identical, name[8]->name[6], offset+curve(3) shifted by -2)
+    for (let i = 0; i < 64; i++) {
+      const si = O218.expoData + i * 19;
+      const di = O219.expoData + i * 17;
+      out.set(buf218.subarray(si, si + 14), di); // 8 bytes fields + first 6 bytes of name
+      out.set(buf218.subarray(si + 16, si + 19), di + 14); // offset + curveType + curveVal
+    }
+
+    // curves..gvars identical
+    const cgLen = O218.voltsSource - O218.curves;
+    out.set(buf218.subarray(O218.curves, O218.curves + cgLen), O219.curves);
+
+    // FrSkyTelemetryData_v217 -> split to 219 locations
+    out.set(buf218.subarray(O218.varioData, O218.varioData + 5), O219.varioData);
+    out[O219.voltsSource] = buf218[O218.voltsSource];
+    out[O219.altitudeSource] = buf218[O218.altitudeSource];
+    out[O219.screensType] = buf218[O218.screensType];
+    out.set(buf218.subarray(O218.screens, O218.screens + 4 * 24), O219.screens);
+    out.set(buf218.subarray(O218.rssiAlarms, O218.rssiAlarms + 2), O219.rssiAlarms);
+    out[O219.flags2] = buf218[O218.flags2];
+
+    // moduleData[0..1] (70 -> 29 bytes) + failsafeChannels
+    for (let m = 0; m < 2; m++) {
+      const sm = O218.moduleData + m * 70;
+      const dm = O219.moduleData + m * 29;
+      const b0 = buf218[sm];
+      let mtype = b0 & 0x0F;
+      const rfProto = (b0 >> 4) & 0x0F;
+      if (mtype >= 3) mtype += 1; // ISRM_PXX2 inserted at 3 in 2.3
+      if (mtype >= 8) mtype += 5; // R9M_PXX2..R9M_LITE_PRO_PXX2 + GHOST inserted at 8..12 in 2.3 (shifts SBUS 7->13)
+      out[dm] = (mtype & 0x0F) | ((rfProto & 0x0F) << 4);
+      out[dm + 1] = buf218[sm + 1]; // channelsStart
+      out[dm + 2] = buf218[sm + 2]; // channelsCount
+      let b3 = buf218[sm + 3]; // failsafeMode:4, subType:3, invertedSerial:1
+      if (mtype === 2) { // MODULE_TYPE_XJT_PXX1: subType = rfProtocol (D16/D8/LR12)
+        b3 = (b3 & 0x8F) | ((rfProto & 0x07) << 4);
+      }
+      out[dm + 3] = b3;
+      out[dm + 4] = buf218[sm + 68]; // union byte 0 (ppm delay/pol)
+      out[dm + 5] = buf218[sm + 69]; // union byte 1 (ppm frameLength)
+      if ((b3 & 0x0F) === 2) { // FAILSAFE_CUSTOM
+        out.set(buf218.subarray(sm + 4, sm + 68), O219.failsafeChannels);
+      }
+    }
+
+    // moduleData[2] -> trainerData (5 bytes)
+    const st = O218.moduleData + 2 * 70;
+    out[O219.trainerData] = (buf218[O218.flags2] >> 3) & 0x07;
+    out[O219.trainerData + 1] = buf218[st + 1]; // channelsStart
+    out[O219.trainerData + 2] = buf218[st + 2]; // channelsCount
+    out[O219.trainerData + 3] = buf218[st + 69]; // frameLength
+    out[O219.trainerData + 4] = buf218[st + 68] & 0x7F; // delay + pulsePol
+
+    // scriptsData, inputNames, potsWarnEnabled, potsWarnPosition
+    const extraLen = 7 * 24 + 32 * 4 + 1 + 8;
+    out.set(buf218.subarray(O218.scriptsData, O218.scriptsData + extraLen), O219.scriptsData);
+
+    // telemetrySensors[0..31]: 13 -> 14 bytes
+    const isSportPxx1 = m => {
+      const b0 = buf218[O218.moduleData + m * 70];
+      const mt = b0 & 0x0F, rfp = (b0 >> 4) & 0x0F;
+      return (mt === 2 && rfp !== 1) || mt === 6; // XJT D16/LR12 or R9M PXX1 (not D8)
+    };
+    const hasSportPxx1 = isSportPxx1(0) || isSportPxx1(1);
+    for (let i = 0; i < 32; i++) {
+      const si = O218.telemetrySensors + i * 13;
+      const di = O219.telemetrySensors + i * 14;
+      const id = dvIn.getUint16(si, true);
+      const rawInst = buf218[si + 2];
+      const hasLabel = buf218[si + 3] !== 0;
+      const b7 = buf218[si + 7]; // type:1, unit:5, prec:2
+      const b8 = buf218[si + 8]; // autoOffset:1, filter:1, logs:1, persistent:1, onlyPositive:1, subId:3
+      const stype = b7 & 1;
+      const inst = (stype === 0 && hasLabel && hasSportPxx1 && (rawInst & 0x1F) > 0)
+        ? ((0xE0 + (rawInst & 0x1F) - 1) & 0xFF)
+        : rawInst;
+      let unit = (b7 >> 1) & 0x1F;
+      if (unit >= 24) unit += 11; // UNIT_MILLILITERS_PER_MINUTE (24) .. UNIT_SPARE10 inserted in 2.3
+      const prec = (b7 >> 6) & 3;
+      const autoOffset = b8 & 1;
+      const filter = (b8 >> 1) & 1;
+      const logs = (b8 >> 2) & 1;
+      const persistent = (b8 >> 3) & 1;
+      const onlyPositive = (b8 >> 4) & 1;
+      const subId = (b8 >> 5) & 7;
+      dvOut.setUint16(di, id, true);
+      out[di + 2] = inst;
+      out.set(buf218.subarray(si + 3, si + 7), di + 3); // label[4]
+      out[di + 7] = subId;
+      out[di + 8] = (stype & 1) | ((unit & 0x3F) << 2);
+      out[di + 9] = (prec & 3) | (autoOffset << 2) | (filter << 3) | (logs << 4) | (persistent << 5) | (onlyPositive << 6);
+      out.set(buf218.subarray(si + 9, si + 13), di + 10); // param(4)
+    }
+
+    out[O219.toplcdTimer] = buf218[O218.toplcdTimer];
+    out[O219.view] = buf218[O218.view];
+    return out;
+  }
+
   function parseOtxSingleModel(buf, slot) {
     const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const boardChar = String.fromCharCode(buf[3]);
     const ver = buf[4];
-    if (ver !== 219) {
-      throw new Error(`Unerwartete OpenTX Modell-Version: ${ver} (erwartet: 219 f\u00fcr OpenTX 2.3).`);
+    if (ver !== 219 && ver !== 218) {
+      throw new Error(`Unerwartete OpenTX Modell-Version: ${ver} (unterst\u00fctzt: 218 f\u00fcr OpenTX 2.2 und 219 f\u00fcr OpenTX 2.3).`);
     }
     const size = dv.getUint16(6, true);
     const payload = buf.subarray(8, Math.min(buf.length, 8 + size));
     // ColorLCD / TX16S (otx8, otx7): uncompressed raw 9736-byte ModelData
     if (boardChar === '8' || boardChar === '7' || size === 9736) {
+      if (ver !== 219) {
+        throw new Error(`TX16S-Modelldatei hat Version ${ver} (erwartet: 219 f\u00fcr OpenTX 2.3).`);
+      }
       if (payload.length < 9736) {
         throw new Error(`TX16S-Modelldatei ist zu kurz (${payload.length} Bytes, erwartet: 9736 Bytes).`);
       }
       return parseModelData(payload.subarray(0, 9736), slot, size, 'tx16s');
     }
-    // Taranis X9E (otx5): RLE-compressed 6614-byte ModelData
+    // Taranis X9E (otx5): RLE-compressed ModelData (2.3 = 6614 B, 2.2 = 6520 B)
     const decomp = decompressRlc(payload);
+    if (ver === 218) {
+      if (decomp.length !== 6520) {
+        throw new Error(`Entpackte OpenTX-2.2-Modellgr\u00f6\u00dfe ist ${decomp.length} Bytes (erwartet: 6520 Bytes f\u00fcr FrSky X9E).`);
+      }
+      const mod = parseModelData(convertX9eModel218To219(decomp), slot, size, 'x9e');
+      mod.otxVersion = '2.2 (v218)';
+      return mod;
+    }
     if (decomp.length !== 6614) {
       throw new Error(`Entpackte Modellgr\u00f6\u00dfe ist ${decomp.length} Bytes (erwartet: 6614 Bytes f\u00fcr FrSky X9E).`);
     }
@@ -981,7 +1129,7 @@
     const potsConfig = [];
     for (let i = 0; i < 4; i++) {
       const cfg = (potsConfigByte >> (i * 2)) & 3;
-      potsConfig.push({ id: 'S' + (i + 1), type: POT_CONFIG_NAMES[cfg], customName: anaNames[4 + i] });
+      potsConfig.push({ id: POT_SLIDER_NAMES[i], type: POT_CONFIG_NAMES[cfg], customName: anaNames[4 + i] });
     }
     const slidersConfig = [];
     for (let i = 0; i < 4; i++) {
@@ -1127,7 +1275,7 @@
       swLetters: 'ABCDEFGHIJKLMNOPQR',
       numXpots: 4,
       numLua: 42,
-      potSliderNames: ['S1', 'S2', 'S3', 'S4', 'LS', 'RS', 'LCS', 'RCS'],
+      potSliderNames: ['F1', 'F2', 'F3', 'F4', 'S1', 'S2', 'LS', 'RS'],
       etxPotSlider: ['P1', 'P2', 'P3', 'P4', 'SL1', 'SL2', 'SL3', 'SL4'],
       hasMouse: false,
       trimNames: ['TrmR', 'TrmE', 'TrmT', 'TrmA'],
@@ -2580,6 +2728,383 @@
 
   // Per-model, per-target-profile editable EdgeTX model objects
   const etxEdits = new WeakMap();
+  const modelYamlSource = new WeakMap();
+
+  function deepCloneJson(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function parseYamlScalar(raw, key) {
+    const s = raw.trim();
+    if (s === '' || s === '~' || s === 'null') return '';
+    if ((s.startsWith('"') && s.endsWith('"') && s.length >= 2) ||
+        (s.startsWith("'") && s.endsWith("'") && s.length >= 2)) {
+      if (s[0] === '"') {
+        try { return JSON.parse(s); } catch { return s.slice(1, -1); }
+      }
+      return s.slice(1, -1).replace(/''/g, "'");
+    }
+    if (s === '[]') return [];
+    if (s === '{}') return {};
+    if (s === 'true') return true;
+    if (s === 'false') return false;
+    // Preserve 9-bit flightModes strings (e.g. 010000000 or 100000000) and leading-zero codes
+    if (key === 'flightModes' || /^0\d+$/.test(s)) return s;
+    if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(s)) {
+      const n = Number(s);
+      if (Number.isFinite(n)) return n;
+    }
+    return s;
+  }
+
+  function stripYamlComment(line) {
+    let inS = false, inD = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '\\' && inD) { i++; continue; }
+      if (ch === "'" && !inD) inS = !inS;
+      else if (ch === '"' && !inS) inD = !inD;
+      else if (ch === '#' && !inS && !inD && (i === 0 || /\s/.test(line[i - 1]))) {
+        return line.slice(0, i);
+      }
+    }
+    return line;
+  }
+
+  function splitYamlKeyVal(content) {
+    let inS = false, inD = false;
+    for (let i = 0; i < content.length; i++) {
+      const ch = content[i];
+      if (ch === '\\' && inD) { i++; continue; }
+      if (ch === "'" && !inD) inS = !inS;
+      else if (ch === '"' && !inS) inD = !inD;
+      else if (ch === ':' && !inS && !inD && (i + 1 === content.length || content[i + 1] === ' ' || content[i + 1] === '\t')) {
+        const kRaw = content.slice(0, i).trim();
+        const key = (kRaw.startsWith('"') && kRaw.endsWith('"')) || (kRaw.startsWith("'") && kRaw.endsWith("'"))
+          ? kRaw.slice(1, -1) : kRaw;
+        return { key, valStr: content.slice(i + 1).trim() };
+      }
+    }
+    return null;
+  }
+
+  function parseEdgeTxYaml(text) {
+    const rawLines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const lines = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const cleaned = stripYamlComment(rawLines[i]).replace(/\s+$/, '');
+      if (!cleaned.trim() || cleaned.trim() === '---' || cleaned.trim() === '...') continue;
+      let indent = 0;
+      while (indent < cleaned.length && cleaned[indent] === ' ') indent++;
+      lines.push({ indent, text: cleaned.slice(indent) });
+    }
+    let idx = 0;
+
+    function parseBlock(minIndent) {
+      if (idx >= lines.length) return {};
+      const first = lines[idx];
+      if (first.indent < minIndent) return {};
+      if (first.text === '-' || first.text.startsWith('- ')) {
+        return parseSeq(first.indent);
+      }
+      return parseMap(first.indent);
+    }
+
+    function parseSeq(seqIndent) {
+      const arr = [];
+      while (idx < lines.length) {
+        const line = lines[idx];
+        if (line.indent < seqIndent) break;
+        if (line.indent > seqIndent) break;
+        if (!(line.text === '-' || line.text.startsWith('- '))) break;
+        const rest = line.text === '-' ? '' : line.text.slice(2).trim();
+        idx++;
+        if (rest === '') {
+          if (idx < lines.length && lines[idx].indent > seqIndent) {
+            arr.push(parseBlock(lines[idx].indent));
+          } else {
+            arr.push(null);
+          }
+        } else {
+          const kv = splitYamlKeyVal(rest);
+          if (kv) {
+            const obj = {};
+            const itemIndent = seqIndent + 2;
+            if (kv.valStr !== '') {
+              obj[kv.key] = parseYamlScalar(kv.valStr, kv.key);
+            } else if (idx < lines.length && lines[idx].indent > itemIndent) {
+              obj[kv.key] = parseBlock(lines[idx].indent);
+            } else if (idx < lines.length && lines[idx].indent > seqIndent && (lines[idx].text === '-' || lines[idx].text.startsWith('- '))) {
+              obj[kv.key] = parseSeq(lines[idx].indent);
+            } else {
+              obj[kv.key] = '';
+            }
+            if (idx < lines.length && lines[idx].indent >= itemIndent) {
+              const more = parseMap(lines[idx].indent);
+              Object.assign(obj, more);
+            }
+            arr.push(obj);
+          } else {
+            arr.push(parseYamlScalar(rest, ''));
+          }
+        }
+      }
+      return arr;
+    }
+
+    function parseMap(mapIndent) {
+      const obj = {};
+      while (idx < lines.length) {
+        const line = lines[idx];
+        if (line.indent < mapIndent) break;
+        if (line.indent > mapIndent) break;
+        if (line.text === '-' || line.text.startsWith('- ')) break;
+        const kv = splitYamlKeyVal(line.text);
+        if (!kv) { idx++; continue; }
+        idx++;
+        if (kv.valStr !== '') {
+          obj[kv.key] = parseYamlScalar(kv.valStr, kv.key);
+        } else if (idx < lines.length && lines[idx].indent > mapIndent) {
+          obj[kv.key] = parseBlock(lines[idx].indent);
+        } else if (idx < lines.length && lines[idx].indent === mapIndent && (lines[idx].text === '-' || lines[idx].text.startsWith('- '))) {
+          obj[kv.key] = parseSeq(lines[idx].indent);
+        } else {
+          obj[kv.key] = '';
+        }
+      }
+      return obj;
+    }
+
+    return parseBlock(0);
+  }
+
+  function isEdgeTxYamlBuffer(buf, filename) {
+    if (filename && /\.ya?ml$/i.test(filename)) return true;
+    if (!buf || !buf.length) return false;
+    const sample = new TextDecoder('utf-8', { fatal: false }).decode(buf.subarray(0, Math.min(buf.length, 512))).replace(/^\uFEFF/, '').trimStart();
+    return /^(semver|header)\s*:/m.test(sample);
+  }
+
+  function edgeTxYamlToModelSummary(root, slot, filename) {
+    const hdr = (root && typeof root.header === 'object' && root.header) ? root.header : {};
+    const fallbackName = filename ? filename.replace(/\.ya?ml$/i, '') : `Modell ${slot}`;
+    const name = String(hdr.name || '').trim() || fallbackName;
+    const timersObj = (root.timers && typeof root.timers === 'object') ? root.timers : {};
+    const timers = Object.keys(timersObj).map(k => {
+      const t = timersObj[k] || {};
+      return {
+        idx: parseInt(k, 10) + 1,
+        name: String(t.name || ''),
+        mode: String(t.mode || 'OFF'),
+        start: Number(t.start || 0),
+        value: Number(t.value || 0),
+        persistent: Number(t.persistent || 0),
+        countdown: Number(t.countdownBeep || 0),
+        minuteBeep: !!t.minuteBeep
+      };
+    });
+    const inputNames = (root.inputNames && typeof root.inputNames === 'object') ? root.inputNames : {};
+    const inputs = (Array.isArray(root.expoData) ? root.expoData : []).map(e => {
+      const ch = Number(e.chn || 0);
+      const inName = inputNames[String(ch)] && inputNames[String(ch)].val ? String(inputNames[String(ch)].val) : '';
+      return {
+        chn: ch + 1,
+        inputName: inName,
+        src: String(e.srcRaw || 'NONE'),
+        weight: String(e.weight !== undefined ? e.weight : 100) + '%',
+        offset: Number(e.offset || 0),
+        trim: Number(e.carryTrim || 0),
+        swtch: String(e.swtch || 'NONE'),
+        curve: e.curve ? `${e.curve.type || 0}:${e.curve.value || 0}` : '',
+        flightModes: String(e.flightModes || '000000000'),
+        mode: Number(e.mode !== undefined ? e.mode : 3),
+        name: String(e.name || '')
+      };
+    });
+    const limitObj = (root.limitData && typeof root.limitData === 'object') ? root.limitData : {};
+    const limits = [];
+    for (let ch = 0; ch < 32; ch++) {
+      const l = limitObj[String(ch)];
+      const isModified = !!l;
+      const minVal = l && l.min !== undefined ? Number(l.min) : 0;
+      const maxVal = l && l.max !== undefined ? Number(l.max) : 0;
+      const offVal = l && l.offset !== undefined ? Number(l.offset) : 0;
+      limits.push({
+        ch: ch + 1,
+        name: l && l.name ? String(l.name) : '',
+        min: Number.isFinite(minVal) ? ((-1000 + minVal) / 10).toFixed(1) + '%' : String(l.min),
+        max: Number.isFinite(maxVal) ? ((1000 + maxVal) / 10).toFixed(1) + '%' : String(l.max),
+        offset: Number.isFinite(offVal) ? (offVal / 10).toFixed(1) + '%' : String(l.offset),
+        revert: !!(l && l.revert),
+        ppmCenter: l && l.ppmCenter !== undefined ? 1500 + Number(l.ppmCenter) : 1500,
+        symetrical: !!(l && l.symetrical),
+        curve: l && l.curve ? Number(l.curve) : 0,
+        isModified
+      });
+    }
+    const mixes = (Array.isArray(root.mixData) ? root.mixData : []).map(m => {
+      const ch = Number(m.destCh || 0);
+      return {
+        destCh: ch + 1,
+        chName: (limitObj[String(ch)] && limitObj[String(ch)].name) ? String(limitObj[String(ch)].name) : '',
+        src: String(m.srcRaw || 'NONE'),
+        weight: String(m.weight !== undefined ? m.weight : 100) + '%',
+        offset: Number(m.offset || 0),
+        mltpx: String(m.mltpx || 'ADD'),
+        swtch: String(m.swtch || 'NONE'),
+        carryTrim: Number(m.carryTrim || 0),
+        curve: m.curve ? `${m.curve.type || 0}:${m.curve.value || 0}` : '',
+        flightModes: String(m.flightModes || '000000000'),
+        delayUp: Number(m.delayUp || 0) / 10,
+        delayDown: Number(m.delayDown || 0) / 10,
+        speedUp: Number(m.speedUp || 0) / 10,
+        speedDown: Number(m.speedDown || 0) / 10,
+        mixWarn: Number(m.mixWarn || 0),
+        name: String(m.name || '')
+      };
+    });
+    const fmObj = (root.flightModeData && typeof root.flightModeData === 'object') ? root.flightModeData : {};
+    const flightModes = Object.keys(fmObj).map(k => {
+      const fm = fmObj[k] || {};
+      return {
+        idx: parseInt(k, 10),
+        name: String(fm.name || ''),
+        swtch: String(fm.swtch || 'NONE'),
+        fadeIn: Number(fm.fadeIn || 0) / 10,
+        fadeOut: Number(fm.fadeOut || 0) / 10,
+        trims: [],
+        gvars: [],
+        isActive: true
+      };
+    });
+    const lsObj = (root.logicalSw && typeof root.logicalSw === 'object') ? root.logicalSw : {};
+    const logicalSwitches = Object.keys(lsObj).map(k => {
+      const ls = lsObj[k] || {};
+      return {
+        idx: parseInt(k, 10) + 1,
+        name: 'L' + String(parseInt(k, 10) + 1).padStart(2, '0'),
+        func: String(ls.func || 'FUNC_NONE'),
+        v1: String(ls.def || ''),
+        v2: '',
+        andsw: String(ls.andsw || 'NONE'),
+        duration: Number(ls.duration || 0) / 10,
+        delay: Number(ls.delay || 0) / 10
+      };
+    });
+    const cfObj = (root.customFn && typeof root.customFn === 'object') ? root.customFn : {};
+    const specialFunctions = Object.keys(cfObj).map(k => {
+      const cf = cfObj[k] || {};
+      return {
+        idx: parseInt(k, 10) + 1,
+        swtch: String(cf.swtch || 'NONE'),
+        func: String(cf.func || ''),
+        param: cf.def !== undefined ? String(cf.def) : '',
+        active: cf.active !== 0
+      };
+    });
+    const sensObj = (root.telemetrySensors && typeof root.telemetrySensors === 'object') ? root.telemetrySensors : {};
+    const telemetrySensors = Object.keys(sensObj).map(k => {
+      const s = sensObj[k] || {};
+      return {
+        idx: parseInt(k, 10) + 1,
+        label: String(s.label || ''),
+        type: String(s.type || 'TYPE_CUSTOM'),
+        id: s.id1 && s.id1.id !== undefined ? s.id1.id : 0,
+        instance: s.id2 && s.id2.instance !== undefined ? s.id2.instance : 0,
+        subId: Number(s.subId || 0),
+        unit: String(s.unit || ''),
+        prec: Number(s.prec || 0),
+        formula: s.id2 && s.id2.formula ? String(s.id2.formula) : '',
+        logs: !!s.logs,
+        filter: !!s.filter,
+        autoOffset: !!s.autoOffset,
+        persistent: !!s.persistent,
+        onlyPositive: !!s.onlyPositive
+      };
+    });
+    const scrObj = (root.scriptsData && typeof root.scriptsData === 'object') ? root.scriptsData : {};
+    const luaScripts = Object.keys(scrObj).map(k => {
+      const sc = scrObj[k] || {};
+      const ins = [];
+      if (sc.inputs && typeof sc.inputs === 'object') {
+        for (let j = 0; j < 6; j++) ins.push(sc.inputs[String(j)] ? Number(sc.inputs[String(j)].u && sc.inputs[String(j)].u.value !== undefined ? sc.inputs[String(j)].u.value : 0) : 0);
+      }
+      return { index: parseInt(k, 10) + 1, file: String(sc.file || ''), name: String(sc.name || ''), inputs: ins };
+    });
+    const modObj = (root.moduleData && typeof root.moduleData === 'object') ? root.moduleData : {};
+    const modules = [0, 1].map(mIdx => {
+      const md = modObj[String(mIdx)] || {};
+      const typeName = String(md.type || 'TYPE_NONE');
+      return {
+        idx: mIdx,
+        label: mIdx === 0 ? 'Intern' : 'Extern',
+        type: typeName,
+        typeName,
+        subType: String(md.subType || ''),
+        rfProtocol: '',
+        chStart: Number(md.channelsStart || 0) + 1,
+        chCount: Number(md.channelsCount || 8),
+        channelsStart: Number(md.channelsStart || 0) + 1,
+        channelsCount: Number(md.channelsCount || 8),
+        failsafeMode: String(md.failsafeMode || 'NOT_SET')
+      };
+    });
+    const rxNum = hdr.modelId && hdr.modelId['0'] && hdr.modelId['0'].val !== undefined ? Number(hdr.modelId['0'].val) : 0;
+    const rxNumExt = hdr.modelId && hdr.modelId['1'] && hdr.modelId['1'].val !== undefined ? Number(hdr.modelId['1'].val) : 0;
+    const curProf = PROFILES[radioProfile] || PROFILES.x9e;
+    const model = {
+      slot,
+      profileKey: curProf.key,
+      radioLabel: curProf.label,
+      compressedSize: 0,
+      name,
+      displayName: name,
+      bitmap: String(hdr.bitmap || ''),
+      modelId: [rxNum, rxNumExt],
+      rxNum,
+      isYamlImport: true,
+      otxVersion: `EdgeTX YAML (${root.semver || 'unbekannt'})`,
+      timers,
+      inputs,
+      mixes,
+      limits,
+      flightModes,
+      logicalSwitches,
+      specialFunctions,
+      curves: [],
+      gvarDefs: [],
+      telemetrySensors,
+      luaScripts,
+      modules,
+      trainer: root.trainerData ? {
+        mode: String(root.trainerData.mode || 'OFF'),
+        chStart: Number(root.trainerData.channelsStart || 0) + 1,
+        chCount: Number(root.trainerData.channelsCount || 0) + 8,
+        frameLength: Number(root.trainerData.frameLength || 0),
+        delay: Number(root.trainerData.delay || 0),
+        pulsePol: Number(root.trainerData.pulsePol || 0)
+      } : { mode: 'OFF', chStart: 1, chCount: 8, frameLength: 0, delay: 0, pulsePol: 0 },
+      flags: {
+        thrTrim: !!root.thrTrim,
+        noGlobalFunctions: !!root.noGlobalFunctions,
+        displayTrims: Number(root.displayTrims || 0),
+        ignoreSensorIds: !!root.ignoreSensorIds,
+        trimInc: Number(root.trimInc || 0),
+        disableThrottleWarning: !!root.disableThrottleWarning,
+        displayChecklist: !!root.displayChecklist,
+        extendedLimits: !!root.extendedLimits,
+        extendedTrims: !!root.extendedTrims,
+        throttleReversed: !!root.throttleReversed,
+        telemetryProtocol: Number(root.telemetryProtocol || 0)
+      },
+      varioSensor: root.varioData ? String(root.varioData.source || 'none') : 'none',
+      rssi: { warn: 45, crit: 42, disabled: !!(root.rssiAlarms && root.rssiAlarms.disabled) },
+      telemetryScreens: [],
+      switchWarnings: []
+    };
+    modelYamlSource.set(model, deepCloneJson(root));
+    return model;
+  }
 
   function getEdgeTxEntry(model, targetKey = radioProfile) {
     const key = targetKey === 'tx16s' ? 'tx16s' : 'x9e';
@@ -2590,9 +3115,10 @@
     }
     if (!byTarget[key]) {
       const raw = modelRawBytes.get(model);
+      const ymlSrc = modelYamlSource.get(model);
       const root = raw
         ? modelBytesToEdgeTxObj(raw.bytes, raw.profileKey, key)
-        : { semver: ETX_SEMVER, header: { name: model.name || '', bitmap: '' } };
+        : (ymlSrc ? deepCloneJson(ymlSrc) : { semver: ETX_SEMVER, header: { name: model.name || '', bitmap: '' } });
       byTarget[key] = { root, dirty: false };
     }
     return byTarget[key];
@@ -3483,11 +4009,11 @@
     const logicalSw = root.logicalSw || {};
     const customFn = root.customFn || {};
     const timers = root.timers || {};
-    const fmKeys = Object.keys(flightModeData).sort((a, b) => Number(a) - Number(b));
-    const lsKeys = Object.keys(logicalSw).sort((a, b) => Number(a) - Number(b));
-    const cfnKeys = Object.keys(customFn).sort((a, b) => Number(a) - Number(b));
+    const fmKeys = Object.keys(flightModeData).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+    const lsKeys = Object.keys(logicalSw).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+    const cfnKeys = Object.keys(customFn).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
     const scriptsData = root.scriptsData || {};
-    const scriptKeys = Object.keys(scriptsData).sort((a, b) => Number(a) - Number(b));
+    const scriptKeys = Object.keys(scriptsData).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
     const noneCount = countUnmappedNone(root);
 
     const usedCh = new Set(mixData.map(x => Number(x.destCh)));
@@ -3635,20 +4161,21 @@
                     const idx = Number(k);
                     const fm = flightModeData[k] || {};
                     const trims = fm.trim || {};
+                    const ek = esc(k);
                     return `<tr>
                       <td class="mono"><strong>FM${idx}</strong>${idx === 0 ? ' <span class="muted">(Std.)</span>' : ''}</td>
-                      <td><input class="ed-input ed-med" data-ed="fm" data-key="${k}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
-                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${k}" data-field="swtch"`, fmSwGroups, fm.swtch || 'NONE')}</td>
-                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
-                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
+                      <td><input class="ed-input ed-med" data-ed="fm" data-key="${ek}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
+                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${ek}" data-field="swtch"`, fmSwGroups, fm.swtch || 'NONE')}</td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${ek}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
+                      <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${ek}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
                       ${trimCols.map((_, ti) => {
                         const tr = trims[String(ti)] || { value: 0, mode: 0 };
                         return `<td style="white-space:nowrap">
-                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
-                          <input class="ed-input" style="width:46px;text-align:right" type="number" min="-500" max="500" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
+                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${ek}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
+                          <input class="ed-input" style="width:46px;text-align:right" type="number" min="-500" max="500" data-ed="fm-trim" data-key="${ek}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
                         </td>`;
                       }).join('')}
-                      <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${k}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
+                      <td>${idx === 0 ? '' : `<button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-fm" data-key="${ek}" title="Flugphase l\u00f6schen">\u00d7</button>`}</td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -4563,6 +5090,9 @@
     const currSlot = parsed.radio ? parsed.radio.currModelSlot : null;
     const hasCurr = parsed.models.some(m => m.slot === currSlot);
     state.selected = hasCurr ? currSlot : (parsed.models[0] ? parsed.models[0].slot : 'radio');
+    if (parsed.models.length > 0 && parsed.models.every(m => m.isYamlImport)) {
+      state.viewMode = 'editor';
+    }
 
     $('emptyState').style.display = 'none';
     $('sidebar').style.display = 'flex';
@@ -4578,10 +5108,20 @@
     renderAll();
   }
 
-  function parseAnyBuffer(arrayBuffer, slot = 1) {
+  function parseAnyBuffer(arrayBuffer, slot = 1, filename = '') {
     const buf = new Uint8Array(arrayBuffer);
     if (isOtxSingleModel(buf)) {
       return { radio: null, models: [parseOtxSingleModel(buf, slot)], eefs: null };
+    }
+    if (isEdgeTxYamlBuffer(buf, filename)) {
+      const text = new TextDecoder('utf-8').decode(buf);
+      const root = parseEdgeTxYaml(text);
+      if (!root || typeof root !== 'object' || (!root.header && !root.semver && !root.mixData && !root.expoData)) {
+        throw new Error('YAML-Datei enth\u00e4lt keine g\u00fcltigen EdgeTX-Modelldaten (header / semver fehlt).');
+      }
+      if (!root.semver) root.semver = ETX_SEMVER;
+      if (!root.header || typeof root.header !== 'object') root.header = { name: filename ? filename.replace(/\.ya?ml$/i, '') : `Modell ${slot}`, bitmap: '' };
+      return { radio: null, models: [edgeTxYamlToModelSummary(root, slot, filename)], eefs: null };
     }
     if (buf.length === 9736) {
       return { radio: null, models: [parseModelData(buf, slot, 9736, 'tx16s')], eefs: null };
@@ -4589,16 +5129,21 @@
     if (buf.length === 6614) {
       return { radio: null, models: [parseModelData(buf, slot, 6614, 'x9e')], eefs: null };
     }
+    if (buf.length === 6520) {
+      const mod = parseModelData(convertX9eModel218To219(buf), slot, 6520, 'x9e');
+      mod.otxVersion = '2.2 (v218)';
+      return { radio: null, models: [mod], eefs: null };
+    }
     if (buf.length >= 256 && buf[0] === 5 && buf[5] === 64) {
       return parseEeFs(buf);
     }
-    throw new Error(`Unbekanntes Dateiformat (${buf.length} Bytes). Erwartet: FrSky X9E Backup (32 KB / otx5 / 6614 B) oder RadioMaster TX16S Modell (otx8 / 9736 B).`);
+    throw new Error(`Unbekanntes Dateiformat (${buf.length} Bytes). Erwartet: FrSky X9E Backup (32 KB / otx5 v218-v219 / 6520-6614 B), TX16S Modell (otx8 / 9736 B) oder EdgeTX YAML (.yml / .yaml).`);
   }
 
   function loadBuffer(arrayBuffer, filename) {
     showError('');
     try {
-      const parsed = parseAnyBuffer(arrayBuffer, 1);
+      const parsed = parseAnyBuffer(arrayBuffer, 1, filename || '');
       applyParsed(parsed, filename);
     } catch (err) {
       showError('Fehler beim Laden: ' + (err && err.message ? err.message : String(err)));
@@ -4612,10 +5157,10 @@
     const fromFolder = !!opts.fromFolder || files.some(f => f.webkitRelativePath && f.webkitRelativePath.includes('/'));
     if (fromFolder) {
       files = files
-        .filter(f => /\.(bin|eepe)$/i.test(f.name))
+        .filter(f => /\.(bin|eepe|ya?ml)$/i.test(f.name))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
       if (!files.length) {
-        showError('Im ausgew\u00e4hlten Ordner wurden keine .bin- oder .eepe-Dateien gefunden.');
+        showError('Im ausgew\u00e4hlten Ordner wurden keine .bin-, .eepe- oder .yml/.yaml-Dateien gefunden.');
         return;
       }
     }
@@ -4641,7 +5186,7 @@
         let lastErr = '';
         for (const it of items) {
           try {
-            const p = parseAnyBuffer(it.ab, nextSlot);
+            const p = parseAnyBuffer(it.ab, nextSlot, it.name);
             if (p.radio && !radio) radio = p.radio;
             for (const m of p.models) {
               m.slot = nextSlot++;
@@ -4699,8 +5244,8 @@
   function setRadioProfile(key) {
     radioProfile = key === 'tx16s' ? 'tx16s' : 'x9e';
     const label = PROFILES[radioProfile].label;
-    document.querySelectorAll('[data-radio-profile]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.radioProfile === radioProfile);
+    document.querySelectorAll('[data-radio-select]').forEach(sel => {
+      sel.value = radioProfile;
     });
     $('btnExportYaml').textContent = `EdgeTX YAML (${radioProfile === 'tx16s' ? 'TX16S' : 'X9E'})`;
     $('btnExportYaml').title = `Aktuelles Modell als EdgeTX 2.12.6 YAML f\u00fcr ${label} exportieren`;
@@ -4708,10 +5253,11 @@
     if (state.parsed) renderAll();
   }
 
-  document.querySelectorAll('[data-radio-profile]').forEach(btn => {
-    btn.addEventListener('click', e => {
+  document.querySelectorAll('[data-radio-select]').forEach(sel => {
+    sel.addEventListener('click', e => e.stopPropagation());
+    sel.addEventListener('change', e => {
       e.stopPropagation();
-      setRadioProfile(btn.dataset.radioProfile);
+      setRadioProfile(sel.value);
     });
   });
 
@@ -4721,7 +5267,7 @@
     document.querySelectorAll('[data-load-mode]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.loadMode === loadMode);
     });
-    $('btnLoad').textContent = isFolder ? 'Ordner laden' : 'Datei laden (.bin)';
+    $('btnLoad').textContent = isFolder ? 'Ordner laden' : 'Datei laden (.bin / .yml)';
     $('btnDropLoad').textContent = isFolder ? 'Ordner ausw\u00e4hlen' : 'Datei ausw\u00e4hlen';
   }
 
@@ -4789,7 +5335,7 @@
   $('btnExportYaml').addEventListener('click', () => {
     if (!state.parsed || !state.parsed.models.length) return;
     const model = state.parsed.models.find(m => m.slot === state.selected) || state.parsed.models[0];
-    if (!modelRawBytes.get(model)) return;
+    if (!modelRawBytes.get(model) && !modelYamlSource.get(model)) return;
     const entry = getEdgeTxEntry(model, radioProfile);
     const yml = toYaml(entry.root) + '\n';
     const outName = (entry.root && entry.root.header && entry.root.header.name) || model.name;
@@ -4811,7 +5357,7 @@
     if (!state.parsed) return;
     downloadBlob(
       new Blob([JSON.stringify(state.parsed, null, 2)], { type: 'application/json' }),
-      (state.filename.replace(/\.[^.]+$/, '') || 'opentx-x9e') + '.json'
+      (state.filename.replace(/\.[^.]+$/, '') || 'OpenTx_2_EdgeTX_VE') + '.json'
     );
   });
 
@@ -4862,7 +5408,7 @@
       return {
         slot: m.slot,
         name: m.name,
-        srcProfile: raw.profileKey,
+        srcProfile: raw ? raw.profileKey : (m.profileKey || radioProfile),
         targetProfile: targetKey,
         filename: sanitizeModelFilename(m.name, m.slot),
         yaml: exportModelEdgeTxYaml(m, targetKey)
