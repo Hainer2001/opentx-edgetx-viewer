@@ -855,7 +855,7 @@
       const b8 = buf218[si + 8]; // autoOffset:1, filter:1, logs:1, persistent:1, onlyPositive:1, subId:3
       const stype = b7 & 1;
       let unit = (b7 >> 1) & 0x1F;
-      if (unit >= 32) unit += 11;
+      if (unit >= 24) unit += 11; // UNIT_MILLILITERS_PER_MINUTE (24) .. UNIT_SPARE10 inserted in 2.3
       const prec = (b7 >> 6) & 3;
       const autoOffset = b8 & 1;
       const filter = (b8 >> 1) & 1;
