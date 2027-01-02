@@ -3949,7 +3949,20 @@
         } else if (act === 'del-fm') {
           const k = btn.dataset.key;
           if (k !== '0' && root.flightModeData && root.flightModeData[k]) {
+            const delIdx = Number(k);
             delete root.flightModeData[k];
+            for (const ok of Object.keys(root.flightModeData)) {
+              const ot = root.flightModeData[ok].trim;
+              if (!ot) continue;
+              for (const ti of Object.keys(ot)) {
+                const m = ot[ti].mode;
+                if (m !== 31 && (m >> 1) === delIdx) {
+                  ot[ti].mode = 0;
+                  if (ot[ti].value === 0) delete ot[ti];
+                }
+              }
+              if (!Object.keys(ot).length) delete root.flightModeData[ok].trim;
+            }
             if (!Object.keys(root.flightModeData).length) delete root.flightModeData;
             markDirty(true);
           }
