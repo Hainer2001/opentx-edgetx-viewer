@@ -3349,13 +3349,18 @@
       trimSw.push('TrimT5Down', 'TrimT5Up', 'TrimT6Down', 'TrimT6Up');
     }
     return [
-      { label: 'Leer / Konstant', items: [['NONE', '--- (Kein Schalter)'], ['ON', 'EIN'], ['OFF', 'AUS'], ['ONE', 'Einmalig']] },
+      { label: 'Leer / Konstant', items: [['NONE', '--- (Kein Schalter)'], ['ON', 'EIN (Permanent)'], ['OFF', 'AUS'], ['ONE', 'Einmalig (1x)']] },
       { label: 'Schalter', items: swItems },
       { label: 'Schalter (invertiert)', items: swInvItems },
       { label: 'Logische Schalter', items: lsItems },
       { label: 'Flugphasen', items: fmItems },
       { label: 'Trimms', items: trimSw.map(t => [t, ETX_TRIM_SW_LABELS_DE[t] || t]) },
-      { label: 'Sonstige', items: [['TELEMETRY_STREAMING', 'Telemetrie aktiv'], ['RADIO_ACTIVITY', 'Sender aktiv']] }
+      { label: 'Sonstige', items: [
+        ['RADIO_ACTIVITY', 'ACT (Aktiv)'],
+        ['!RADIO_ACTIVITY', '!ACT (!Aktiv)'],
+        ['TELEMETRY_STREAMING', 'TELEM (Telemetrie aktiv)'],
+        ['!TELEMETRY_STREAMING', '!TELEM (!Telemetrie)']
+      ] }
     ];
   }
 
@@ -3428,7 +3433,7 @@
     const isPlay = ETX_CFN_PLAY_SET.has(func);
     const parts = [];
     if (!ETX_CFN_NO_PARAM_SET.has(func)) parts.push(param);
-    parts.push(isPlay ? 1 : (active ? 1 : 0));
+    parts.push(active ? 1 : 0);
     if (isPlay) parts.push(repeat || '1x');
     return parts.join(',');
   }
@@ -3803,7 +3808,7 @@
             ${lsKeys.length ? `
               <table>
                 <thead><tr>
-                  <th>LS</th><th>Funktion</th><th>V1</th><th>V2</th><th>UND-Schalter</th><th>Verz. (0.1s)</th><th>Dauer (0.1s)</th><th></th>
+                  <th>LS</th><th>Funktion</th><th>V1</th><th>V2</th><th>UND-Schalter</th><th>Verz. (0.1s)</th><th>Dauer (0.1s)</th><th>Permanent</th><th></th>
                 </tr></thead>
                 <tbody>
                   ${lsKeys.map(k => {
@@ -3838,6 +3843,7 @@
                       <td>${etxBuildSelect(`data-ed="ls" data-key="${k}" data-field="andsw"`, swGroups, ls.andsw || 'NONE')}</td>
                       <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="delay" data-type="int" value="${esc(ls.delay ?? 0)}"></td>
                       <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="duration" data-type="int" value="${esc(ls.duration ?? 0)}"></td>
+                      <td style="text-align:center"><input type="checkbox" data-ed="ls" data-key="${k}" data-field="lsPersist" title="Permanent (Zustand speichern)" ${ls.lsPersist ? 'checked' : ''}></td>
                       <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-ls" data-key="${k}" title="L\u00f6schen">\u00d7</button></td>
                     </tr>`;
                   }).join('')}
@@ -3883,9 +3889,10 @@
                     } else {
                       paramHtml = `<input class="ed-input ed-med" data-ed="cfn-param" data-key="${k}" value="${esc(parsed.param)}">`;
                     }
+                    const activeChk = `<label class="ed-check"><input type="checkbox" data-ed="cfn-active" data-key="${k}" ${parsed.active ? 'checked' : ''}> Aktiv</label>`;
                     const actHtml = parsed.isPlay
-                      ? etxBuildSelect(`data-ed="cfn-repeat" data-key="${k}"`, cfnRepeatOpts, parsed.repeat || '1x')
-                      : `<label class="ed-check"><input type="checkbox" data-ed="cfn-active" data-key="${k}" ${parsed.active ? 'checked' : ''}> Aktiv</label>`;
+                      ? `<span style="display:inline-flex;align-items:center;gap:6px">${activeChk}${etxBuildSelect(`data-ed="cfn-repeat" data-key="${k}"`, cfnRepeatOpts, parsed.repeat || '1x')}</span>`
+                      : activeChk;
                     return `<tr>
                       <td class="mono"><strong>SF${Number(k) + 1}</strong></td>
                       <td>${etxBuildSelect(`data-ed="cfn" data-key="${k}" data-field="swtch"`, swGroups, cf.swtch || 'NONE', { warnNone: true })}</td>
