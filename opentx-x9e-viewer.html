@@ -3327,8 +3327,21 @@
     return n;
   }
 
+  function splitCsvParens(str) {
+    const out = [];
+    let cur = '', depth = 0;
+    for (const ch of String(str ?? '')) {
+      if (ch === '(') depth++;
+      else if (ch === ')' && depth > 0) depth--;
+      if (ch === ',' && depth === 0) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+
   function parseCfnDef(func, defStr) {
-    const parts = String(defStr ?? '').split(',');
+    const parts = splitCsvParens(defStr);
     const isPlay = ETX_CFN_PLAY_SET.has(func);
     let repeat = '1x';
     let active = 1;
@@ -3652,7 +3665,7 @@
                   ${lsKeys.map(k => {
                     const ls = logicalSw[k];
                     const fn = ls.func || 'FUNC_VPOS';
-                    const parts = String(ls.def || '').split(',');
+                    const parts = splitCsvParens(ls.def || '');
                     const v1 = parts[0] || '';
                     const v2 = parts[1] || '';
                     const v3 = parts[2] || '';
@@ -4032,7 +4045,7 @@
         const k = el.dataset.key;
         const part = parseInt(el.dataset.part, 10);
         if (root.logicalSw && root.logicalSw[k]) {
-          const parts = String(root.logicalSw[k].def || '').split(',');
+          const parts = splitCsvParens(root.logicalSw[k].def || '');
           while (parts.length <= part) parts.push('');
           parts[part] = el.value;
           root.logicalSw[k].def = parts.join(',');
