@@ -3555,6 +3555,7 @@
 
     // --- FLIGHT MODES (flightModeData) ---
     if (show('fm')) {
+      const fmSwGroups = swGroups.filter(g => g.label !== 'Flugphasen');
       const fmTrimModeOpts = [{
         label: '',
         items: [
@@ -3587,7 +3588,7 @@
                     return `<tr>
                       <td class="mono"><strong>FM${idx}</strong>${idx === 0 ? ' <span class="muted">(Std.)</span>' : ''}</td>
                       <td><input class="ed-input ed-med" data-ed="fm" data-key="${k}" data-field="name" value="${esc(fm.name || '')}" maxlength="10" placeholder="Name"></td>
-                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${k}" data-field="swtch"`, swGroups, fm.swtch || 'NONE')}</td>
+                      <td>${idx === 0 ? '<span class="muted">Standard</span>' : etxBuildSelect(`data-ed="fm" data-key="${k}" data-field="swtch"`, fmSwGroups, fm.swtch || 'NONE')}</td>
                       <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeIn" value="${esc(((fm.fadeIn ?? 0) / 10).toFixed(1))}"></td>
                       <td><input class="ed-input ed-num" data-ed="fm-fade" data-key="${k}" data-field="fadeOut" value="${esc(((fm.fadeOut ?? 0) / 10).toFixed(1))}"></td>
                       ${trimCols.map((_, ti) => {
