@@ -8,7 +8,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OpenTX 2.3 Modell-Viewer &amp; EdgeTX-Konverter (FrSky X9E / RadioMaster TX16S)</title>
+<title>OpenTX 2.3 Modell-Viewer &amp; EdgeTX-Editor v1.3 (FrSky X9E / RadioMaster TX16S)</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -50,6 +50,11 @@
     display: inline-flex; align-items: center; gap: 6px;
     padding: 3px 10px; border-radius: 999px; background: #1e293b; color: #cbd5e1;
     font-size: 12px; font-family: var(--mono); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .version-badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px; border-radius: 999px; background: #1d4ed8; color: #eff6ff;
+    font-size: 11.5px; font-weight: 700; font-family: var(--mono); white-space: nowrap;
   }
   .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -313,6 +318,7 @@
 <header class="topbar">
   <div class="topbar-left">
     <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Editor</h1>
+    <span id="appVersion" class="version-badge" title="Programmversion (wird pro Pull Request hochgezählt)">v1.3</span>
     <span id="fileBadge" class="file-badge" style="display:none"></span>
   </div>
   <div class="topbar-actions">
@@ -3161,14 +3167,14 @@
   const ETX_LS_FUNC_OPTIONS = [
     ['FUNC_VEQUAL', 'a=x'], ['FUNC_VALMOSTEQUAL', 'a~x'], ['FUNC_VPOS', 'a>x'], ['FUNC_VNEG', 'a<x'],
     ['FUNC_APOS', '|a|>x'], ['FUNC_ANEG', '|a|<x'],
-    ['FUNC_AND', 'AND'], ['FUNC_OR', 'OR'], ['FUNC_XOR', 'XOR'], ['FUNC_EDGE', 'Edge'],
+    ['FUNC_AND', 'UND'], ['FUNC_OR', 'ODER'], ['FUNC_XOR', 'XODER'], ['FUNC_EDGE', 'Flanke'],
     ['FUNC_EQUAL', 'a=b'], ['FUNC_GREATER', 'a>b'], ['FUNC_LESS', 'a<b'],
     ['FUNC_DIFFEGREATER', 'd>=x'], ['FUNC_ADIFFEGREATER', '|d|>=x'],
-    ['FUNC_TIMER', 'Timer'], ['FUNC_STICKY', 'Sticky']
+    ['FUNC_TIMER', 'Taktgeber'], ['FUNC_STICKY', 'Sticky']
   ];
   const ETX_LS_BOOL_SET = new Set(['FUNC_AND', 'FUNC_OR', 'FUNC_XOR', 'FUNC_STICKY']);
   const ETX_LS_SRC2_SET = new Set(['FUNC_EQUAL', 'FUNC_GREATER', 'FUNC_LESS']);
-  const ETX_CFN_FUNC_OPTIONS = Object.values(ETX_CFN_FUNCS).map(fn => [fn, fn]);
+  const ETX_CFN_FUNC_OPTIONS = Object.entries(ETX_CFN_FUNCS).map(([idx, fn]) => [fn, SF_FUNCS[Number(idx)] || fn]);
   const ETX_CFN_SRC_SET = new Set(['VOLUME', 'PLAY_VALUE', 'BACKLIGHT']);
   const ETX_CFN_INTEXT_SET = new Set(['SET_FAILSAFE', 'RANGECHECK', 'BIND']);
   const ETX_CFN_PLAY_SET = new Set(['PLAY_SOUND', 'PLAY_TRACK', 'PLAY_VALUE', 'HAPTIC']);
@@ -3203,12 +3209,25 @@
     return `<select class="${cls}" ${attrs}>${body}</select>`;
   }
 
+  const ETX_TRIM_LABELS_DE = {
+    TrmR: 'Trimm Seite', TrmE: 'Trimm H\u00f6he', TrmT: 'Trimm Gas', TrmA: 'Trimm Quer',
+    Trm5: 'Trimm T5', Trm6: 'Trimm T6'
+  };
+  const ETX_TRIM_SW_LABELS_DE = {
+    TrimRudLeft: 'Trimm Seite \u2190', TrimRudRight: 'Trimm Seite \u2192',
+    TrimEleDown: 'Trimm H\u00f6he \u2193', TrimEleUp: 'Trimm H\u00f6he \u2191',
+    TrimThrDown: 'Trimm Gas \u2193', TrimThrUp: 'Trimm Gas \u2191',
+    TrimAilLeft: 'Trimm Quer \u2190', TrimAilRight: 'Trimm Quer \u2192',
+    TrimT5Down: 'Trimm T5 \u2193', TrimT5Up: 'Trimm T5 \u2191',
+    TrimT6Down: 'Trimm T6 \u2193', TrimT6Up: 'Trimm T6 \u2191'
+  };
+
   function etxSourceGroups(dstProf, root, includeInputs = true, allowNone = true) {
     const groups = [];
-    if (allowNone) groups.push({ label: 'Leer', items: [['NONE', '--- (NONE)']] });
+    if (allowNone) groups.push({ label: 'Leer', items: [['NONE', '--- (Leer)']] });
     groups.push(
-      { label: 'Kn\u00fcppel', items: ETX_STICKS.map(s => [s, s]) },
-      { label: 'Potis & Slider', items: dstProf.etxPotSlider.map(p => [p, p]) },
+      { label: 'Kn\u00fcppel', items: ETX_STICKS.map((s, i) => [s, STICK_NAMES_DE[i] || s]) },
+      { label: 'Potis & Schieber', items: dstProf.etxPotSlider.map((p, i) => [p, dstProf.potSliderNames[i] || p]) },
       { label: 'Schalter', items: Array.from(dstProf.swLetters).map(c => ['S' + c, 'S' + c]) }
     );
     if (includeInputs) {
@@ -3220,14 +3239,14 @@
       }
       groups.push({ label: 'Inputs', items: inItems });
     }
-    groups.push({ label: 'Trims', items: dstProf.trimNames.map(t => [t, t]) });
+    groups.push({ label: 'Trimms', items: dstProf.trimNames.map(t => [t, ETX_TRIM_LABELS_DE[t] || t]) });
     groups.push({
       label: 'Spezial',
       items: [
         ['MAX', 'MAX'], ['MIN', 'MIN'],
-        ['CYC1', 'CYC1'], ['CYC2', 'CYC2'], ['CYC3', 'CYC3'],
-        ['Tmr1', 'Tmr1'], ['Tmr2', 'Tmr2'], ['Tmr3', 'Tmr3'],
-        ['TX_VOLTAGE', 'TX_VOLTAGE'], ['TX_TIME', 'TX_TIME']
+        ['CYC1', 'Zyklisch 1'], ['CYC2', 'Zyklisch 2'], ['CYC3', 'Zyklisch 3'],
+        ['Tmr1', 'Timer 1'], ['Tmr2', 'Timer 2'], ['Tmr3', 'Timer 3'],
+        ['TX_VOLTAGE', 'Sender-Akku'], ['TX_TIME', 'Uhrzeit']
       ]
     });
     const lim = root.limitData || {};
@@ -3280,13 +3299,13 @@
       trimSw.push('TrimT5Down', 'TrimT5Up', 'TrimT6Down', 'TrimT6Up');
     }
     return [
-      { label: 'Leer / Konstant', items: [['NONE', '--- (NONE)'], ['ON', 'ON'], ['OFF', 'OFF'], ['ONE', 'ONE']] },
+      { label: 'Leer / Konstant', items: [['NONE', '--- (Aus)'], ['ON', 'EIN'], ['OFF', 'AUS'], ['ONE', 'Einmalig']] },
       { label: 'Schalter', items: swItems },
       { label: 'Schalter (invertiert)', items: swInvItems },
       { label: 'Logische Schalter', items: lsItems },
       { label: 'Flugphasen', items: fmItems },
-      { label: 'Trims', items: trimSw.map(t => [t, t]) },
-      { label: 'Sonstige', items: [['TELEMETRY_STREAMING', 'TELEMETRY_STREAMING'], ['RADIO_ACTIVITY', 'RADIO_ACTIVITY']] }
+      { label: 'Trimms', items: trimSw.map(t => [t, ETX_TRIM_SW_LABELS_DE[t] || t]) },
+      { label: 'Sonstige', items: [['TELEMETRY_STREAMING', 'Telemetrie aktiv'], ['RADIO_ACTIVITY', 'Sender aktiv']] }
     ];
   }
 
@@ -3294,8 +3313,8 @@
     const chItems = [];
     for (let i = 0; i < 32; i++) chItems.push([`ch(${i})`, `CH${i + 1}`]);
     return [
-      { label: 'Kn\u00fcppel', items: [['Thr', 'Thr']] },
-      { label: 'Potis & Slider', items: dstProf.etxPotSlider.map(p => [p, p]) },
+      { label: 'Kn\u00fcppel', items: [['Thr', 'Gas (Thr)']] },
+      { label: 'Potis & Schieber', items: dstProf.etxPotSlider.map((p, i) => [p, dstProf.potSliderNames[i] || p]) },
       { label: 'Kan\u00e4le', items: chItems }
     ];
   }
@@ -3308,7 +3327,7 @@
       items.push([String(k), `${Number(k) + 1}: ${lbl}`]);
     }
     return [
-      { label: 'Leer', items: [['none', '--- (none)']] },
+      { label: 'Leer', items: [['none', '--- (Aus)']] },
       ...(items.length ? [{ label: 'Telemetriesensoren', items }] : [])
     ];
   }
@@ -3420,24 +3439,24 @@
 
     const inputChOpts = [{ label: '', items: Array.from({ length: 32 }, (_, i) => [String(i), `I${i + 1}`]) }];
     const mixChOpts = [{ label: '', items: Array.from({ length: 32 }, (_, i) => [String(i), `CH${i + 1}`]) }];
-    const curveTypeOpts = [{ label: '', items: [['0', 'Diff'], ['1', 'Expo'], ['2', 'Func'], ['3', 'Custom']] }];
+    const curveTypeOpts = [{ label: '', items: [['0', 'Diff'], ['1', 'Expo'], ['2', 'Funktion'], ['3', 'Kurve']] }];
     const modeOpts = [{ label: '', items: [['1', 'x<0'], ['2', 'x>0'], ['3', 'Beide']] }];
-    const trimSrcOpts = [{ label: '', items: [['0', 'Ein'], ['1', 'Aus'], ['-1', 'Rud'], ['-2', 'Ele'], ['-3', 'Thr'], ['-4', 'Ail']] }];
-    const mltpxOpts = [{ label: '', items: [['ADD', 'ADD'], ['MUL', 'MUL'], ['REPL', 'REPL']] }];
+    const trimSrcOpts = [{ label: '', items: [['0', 'Ein'], ['1', 'Aus'], ['-1', 'Sei (Rud)'], ['-2', 'H\u00f6h (Ele)'], ['-3', 'Gas (Thr)'], ['-4', 'Que (Ail)']] }];
+    const mltpxOpts = [{ label: '', items: [['ADD', 'Addieren'], ['MUL', 'Multiplizieren'], ['REPL', 'Ersetzen']] }];
     const yesNoOpts = [{ label: '', items: [['0', 'Nein'], ['1', 'Ja']] }];
     const onOffOpts = [{ label: '', items: [['0', 'Ein'], ['1', 'Aus']] }];
     const revOpts = [{ label: '', items: [['0', 'Normal'], ['1', 'Invertiert']] }];
-    const timerModeOpts = [{ label: '', items: [['OFF', 'OFF'], ['ON', 'ON'], ['THR', 'THR'], ['THR_REL', 'THR_REL'], ['THR_START', 'THR_START']] }];
-    const potsWarnOpts = [{ label: '', items: ETX_POTS_WARN_MODES.map(v => [v, v]) }];
+    const timerModeOpts = [{ label: '', items: [['OFF', 'Aus'], ['ON', 'Ein'], ['THR', 'Gas (THs)'], ['THR_REL', 'Gas % (TH%)'], ['THR_START', 'Gas-Start (THt)']] }];
+    const potsWarnOpts = [{ label: '', items: [['WARN_OFF', 'Aus'], ['WARN_MANUAL', 'Manuell'], ['WARN_AUTO', 'Automatisch']] }];
     const trimIncOpts = [{ label: '', items: [['-2', 'Expo'], ['-1', 'Extra Fein'], ['0', 'Fein'], ['1', 'Mittel'], ['2', 'Grob']] }];
     const dispTrimsOpts = [{ label: '', items: [['0', 'Aus'], ['1', 'Ge\u00e4ndert'], ['2', 'Ein']] }];
     const lsFuncOpts = [{ label: '', items: ETX_LS_FUNC_OPTIONS }];
     const cfnFuncOpts = [{ label: '', items: ETX_CFN_FUNC_OPTIONS }];
-    const cfnSoundOpts = [{ label: '', items: ETX_SOUNDS.map(s => [s, s]) }];
-    const cfnResetOpts = [{ label: '', items: ETX_RESET_LUT.map(s => [s, s]) }];
-    const cfnTrainerOpts = [{ label: '', items: ETX_TRAINER_CFN_LUT.map(s => [s, s]) }];
-    const cfnIntExtOpts = [{ label: '', items: [['Int', 'Int'], ['Ext', 'Ext']] }];
-    const cfnRepeatOpts = [{ label: '', items: [['!1x', '!1x'], ['1x', '1x'], ['5', '5s'], ['10', '10s'], ['15', '15s'], ['30', '30s'], ['60', '60s']] }];
+    const cfnSoundOpts = [{ label: '', items: ETX_SOUNDS.map((s, i) => [s, PLAY_SOUNDS[i] || s]) }];
+    const cfnResetOpts = [{ label: '', items: [['Tmr1', 'Timer 1'], ['Tmr2', 'Timer 2'], ['Tmr3', 'Timer 3'], ['All', 'Flug (Alle)'], ['Tele', 'Telemetrie'], ['Trims', 'Trimms']] }];
+    const cfnTrainerOpts = [{ label: '', items: [['sticks', 'Kn\u00fcppel'], ['Rud', 'Seite (Rud)'], ['Ele', 'H\u00f6he (Ele)'], ['Thr', 'Gas (Thr)'], ['Ail', 'Quer (Ail)'], ['chans', 'Kan\u00e4le']] }];
+    const cfnIntExtOpts = [{ label: '', items: [['Int', 'Intern'], ['Ext', 'Extern']] }];
+    const cfnRepeatOpts = [{ label: '', items: [['!1x', 'Nur 1x (nicht Start)'], ['1x', '1x'], ['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['30', '30 s'], ['60', '60 s']] }];
 
     let html = renderViewModeBar(dstProf, entry);
 
@@ -3481,16 +3500,16 @@
                 <h4>Modell-Header &amp; Quellen</h4>
                 <div class="ed-field"><label>Modellname</label><input class="ed-input ed-med" data-ed="header.name" value="${esc(hdr.name || '')}" maxlength="${dstProf.headerNameLen}"></div>
                 <div class="ed-field"><label>Bitmap</label><input class="ed-input ed-med" data-ed="header.bitmap" value="${esc(hdr.bitmap || '')}" maxlength="${dstProf.headerBitmapLen}"></div>
-                <div class="ed-field"><label>Gas-Quelle (thrTraceSrc)</label>${etxBuildSelect('data-ed="root.thrTraceSrc"', thrGroups, root.thrTraceSrc || 'Thr')}</div>
+                <div class="ed-field"><label>Gas-Quelle</label>${etxBuildSelect('data-ed="root.thrTraceSrc"', thrGroups, root.thrTraceSrc || 'Thr')}</div>
                 <div class="ed-field"><label>Poti-Warnung</label>${etxBuildSelect('data-ed="root.potsWarnMode"', potsWarnOpts, root.potsWarnMode || 'WARN_OFF')}</div>
                 <div class="ed-field"><label>Trimmschritt</label>${etxBuildSelect('data-ed="root.trimInc" data-type="int"', trimIncOpts, root.trimInc ?? 0)}</div>
                 <div class="ed-field"><label>Trimm-Anzeige</label>${etxBuildSelect('data-ed="root.displayTrims" data-type="int"', dispTrimsOpts, root.displayTrims ?? 0)}</div>
               </div>
               <div class="kv-box">
                 <h4>Optionen &amp; Telemetrie-Quellen</h4>
-                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedLimits" ${root.extendedLimits ? 'checked' : ''}> Erweiterte Wege (extendedLimits)</label></div>
-                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedTrims" ${root.extendedTrims ? 'checked' : ''}> Erweiterte Trims (extendedTrims)</label></div>
-                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.throttleReversed" ${root.throttleReversed ? 'checked' : ''}> Gas umgekehrt (throttleReversed)</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedLimits" ${root.extendedLimits ? 'checked' : ''}> Erweiterte Wege</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.extendedTrims" ${root.extendedTrims ? 'checked' : ''}> Erweiterte Trimms</label></div>
+                <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.throttleReversed" ${root.throttleReversed ? 'checked' : ''}> Gas umgekehrt</label></div>
                 <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.disableThrottleWarning" ${root.disableThrottleWarning ? 'checked' : ''}> Gas-Warnung aus</label></div>
                 <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.disableTelemetryWarning" ${root.disableTelemetryWarning ? 'checked' : ''}> Telemetrie-Warnung aus</label></div>
                 <div class="ed-field"><label class="ed-check"><input type="checkbox" data-ed="root.noGlobalFunctions" ${root.noGlobalFunctions ? 'checked' : ''}> Keine Globalen Funktionen</label></div>
@@ -3529,14 +3548,14 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Inputs / expoData (${expoData.length}/64)</h3>
+            <h3>Inputs (${expoData.length}/64)</h3>
             <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-expo" ${expoData.length >= 64 ? 'disabled' : ''}>+ Input hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
             ${expoData.length ? `
               <table>
                 <thead><tr>
-                  <th>Input</th><th>In-Name</th><th>Quelle (srcRaw)</th><th>Gewicht</th><th>Offset</th>
+                  <th>Input</th><th>In-Name</th><th>Quelle</th><th>Gewicht</th><th>Offset</th>
                   <th>Kurve</th><th>Schalter</th><th>Modus</th><th>Trimm</th><th>Zeilenname</th><th></th>
                 </tr></thead>
                 <tbody>
@@ -3573,14 +3592,14 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Mischer / mixData (${mixData.length}/64)</h3>
+            <h3>Mischer (${mixData.length}/64)</h3>
             <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-mix" ${mixData.length >= 64 ? 'disabled' : ''}>+ Mischer hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
             ${mixData.length ? `
               <table>
                 <thead><tr>
-                  <th>Kanal</th><th>Quelle (srcRaw)</th><th>Gewicht</th><th>Offset</th>
+                  <th>Kanal</th><th>Quelle</th><th>Gewicht</th><th>Offset</th>
                   <th>Kurve</th><th>Schalter</th><th>Multiplex</th><th>Trimm</th><th>Name</th><th></th>
                 </tr></thead>
                 <tbody>
@@ -3615,7 +3634,7 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Ausgaben / limitData (${limChs.length} Kan\u00e4le)</h3>
+            <h3>Ausgaben / Servos (${limChs.length} Kan\u00e4le)</h3>
             <button type="button" class="ed-btn" id="edBtnToggleCh">${state.showAllChannels ? 'Nur aktive Kan\u00e4le' : 'Alle 32 Kan\u00e4le anzeigen'}</button>
           </div>
           <div class="card-body no-pad">
@@ -3653,7 +3672,7 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Logische Schalter / logicalSw (${lsKeys.length})</h3>
+            <h3>Logische Schalter (${lsKeys.length})</h3>
             <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-ls">+ Log. Schalter hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
@@ -3710,7 +3729,7 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Spezialfunktionen / customFn (${cfnKeys.length})</h3>
+            <h3>Spezialfunktionen (${cfnKeys.length})</h3>
             <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-cfn">+ Spezialfunktion hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
