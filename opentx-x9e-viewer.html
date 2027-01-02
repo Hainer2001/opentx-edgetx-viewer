@@ -1682,7 +1682,9 @@
       const o = M_OFF.scriptsData + s * 24;
       const sfile = readCStr(bytes, o, 6);
       const sname = readZChar(bytes, o + 6, 6);
-      if (sfile || sname) luaScripts.push({ index: s + 1, file: sfile, name: sname });
+      const sinputs = [];
+      for (let k = 0; k < 6; k++) sinputs.push(dv.getInt16(o + 12 + k * 2, true));
+      if (sfile || sname) luaScripts.push({ index: s + 1, file: sfile, name: sname, inputs: sinputs });
     }
 
     const model = {
@@ -2485,7 +2487,8 @@
 
     // 19. Scripts
     const scriptsData = {};
-    for (let s = 0; s < srcProf.numScripts; s++) {
+    const maxScripts = Math.min(srcProf.numScripts, dstProf.numScripts);
+    for (let s = 0; s < maxScripts; s++) {
       const o = M_OFF.scriptsData + s * 24;
       const sfile = readCStr(bytes, o, 6);
       const sname = readZChar(bytes, o + 6, 6);
@@ -2778,6 +2781,7 @@
         ['curves', 'Kurven', m.curves.length],
         ['ls', 'Log. Schalter', m.logicalSwitches.length],
         ['sf', 'Spezialfunktionen', m.specialFunctions.length],
+        ['scripts', 'Lua-Skripte', m.luaScripts.length],
         ['telem', 'Telemetrie', m.telemetrySensors.length]
       ];
       html += `<div class="section-tabs no-print">` + tabs.map(([id, label, cnt]) =>
@@ -3032,6 +3036,33 @@
                     </tr>`).join('')}
                 </tbody>
               </table>` : '<div class="empty-note">Keine Spezialfunktionen definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
+    // --- LUA SCRIPTS ---
+    if (show('scripts') && (m.luaScripts.length > 0 || filter === 'scripts')) {
+      html += `
+        <div class="card">
+          <div class="card-header"><h3>Modell-Lua-Skripte (${m.luaScripts.length})</h3></div>
+          <div class="card-body no-pad">
+            ${m.luaScripts.length ? `
+              <table>
+                <thead><tr>
+                  <th>Slot</th><th>Dateiname</th><th>Name</th><th>Eingaben (1–6)</th>
+                </tr></thead>
+                <tbody>
+                  ${m.luaScripts.map(sc => {
+                    const nonZero = (sc.inputs || []).map((v, i) => v !== 0 ? `In${i + 1}=${v}` : '').filter(Boolean);
+                    return `<tr>
+                      <td class="mono"><strong>LUA${sc.index}</strong></td>
+                      <td class="mono">${esc(sc.file || '---')}</td>
+                      <td>${esc(sc.name || '---')}</td>
+                      <td class="mono muted">${esc(nonZero.length ? nonZero.join(', ') : '---')}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>` : '<div class="empty-note">Keine Modell-Lua-Skripte konfiguriert.</div>'}
           </div>
         </div>`;
     }
@@ -3439,6 +3470,8 @@
     const fmKeys = Object.keys(flightModeData).sort((a, b) => Number(a) - Number(b));
     const lsKeys = Object.keys(logicalSw).sort((a, b) => Number(a) - Number(b));
     const cfnKeys = Object.keys(customFn).sort((a, b) => Number(a) - Number(b));
+    const scriptsData = root.scriptsData || {};
+    const scriptKeys = Object.keys(scriptsData).sort((a, b) => Number(a) - Number(b));
     const noneCount = countUnmappedNone(root);
 
     const usedCh = new Set(mixData.map(x => Number(x.destCh)));
@@ -3492,6 +3525,7 @@
       ['outputs', 'Ausgaben', limChs.length],
       ['ls', 'Log. Schalter', lsKeys.length],
       ['sf', 'Spezialfunktionen', cfnKeys.length],
+      ['scripts', 'Lua-Skripte', scriptKeys.length],
       ['yaml', 'YAML-Vorschau', null]
     ];
     html += `<div class="section-tabs no-print">` + tabs.map(([id, label, cnt]) =>
@@ -3857,6 +3891,44 @@
         </div>`;
     }
 
+    // --- LUA SCRIPTS (scriptsData) ---
+    if (show('scripts')) {
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <h3>Modell-Lua-Skripte (${scriptKeys.length}/${dstProf.numScripts})</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-script" ${scriptKeys.length >= dstProf.numScripts ? 'disabled' : ''}>+ Lua-Skript hinzuf\u00fcgen</button>
+          </div>
+          <div class="card-body no-pad">
+            ${scriptKeys.length ? `
+              <table>
+                <thead><tr>
+                  <th>Slot</th><th>Dateiname</th><th>Name</th>
+                  <th>In 1</th><th>In 2</th><th>In 3</th><th>In 4</th><th>In 5</th><th>In 6</th>
+                  <th></th>
+                </tr></thead>
+                <tbody>
+                  ${scriptKeys.map(k => {
+                    const sc = scriptsData[k] || {};
+                    const inps = sc.inputs || {};
+                    return `<tr>
+                      <td class="mono"><strong>LUA${Number(k) + 1}</strong></td>
+                      <td><input class="ed-input ed-med mono" data-ed="script" data-key="${k}" data-field="file" value="${esc(sc.file || '')}" maxlength="6" placeholder="datei"></td>
+                      <td><input class="ed-input ed-med" data-ed="script" data-key="${k}" data-field="name" value="${esc(sc.name || '')}" maxlength="6" placeholder="Name"></td>
+                      ${[0, 1, 2, 3, 4, 5].map(i => {
+                        const val = inps[String(i)] && inps[String(i)].u ? (inps[String(i)].u.value ?? 0) : 0;
+                        return `<td><input class="ed-input ed-num" type="number" min="-32768" max="32767" data-ed="script-input" data-key="${k}" data-iidx="${i}" value="${esc(val)}"></td>`;
+                      }).join('')}
+                      <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-script" data-key="${k}" title="L\u00f6schen">\u00d7</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<div class="empty-note">Keine Modell-Lua-Skripte definiert.</div>'}
+          </div>
+        </div>`;
+    }
+
     // --- YAML PREVIEW ---
     if (show('yaml')) {
       const yml = toYaml(root) + '\n';
@@ -3976,6 +4048,23 @@
               if (!Object.keys(ot).length) delete root.flightModeData[ok].trim;
             }
             if (!Object.keys(root.flightModeData).length) delete root.flightModeData;
+            markDirty(true);
+          }
+        } else if (act === 'add-script') {
+          if (!root.scriptsData) root.scriptsData = {};
+          let freeK = null;
+          for (let i = 0; i < dstProf.numScripts; i++) {
+            if (!root.scriptsData[String(i)]) { freeK = String(i); break; }
+          }
+          if (freeK !== null) {
+            root.scriptsData[freeK] = { file: '', name: '' };
+            markDirty(true);
+          }
+        } else if (act === 'del-script') {
+          const k = btn.dataset.key;
+          if (root.scriptsData && root.scriptsData[k]) {
+            delete root.scriptsData[k];
+            if (!Object.keys(root.scriptsData).length) delete root.scriptsData;
             markDirty(true);
           }
         } else if (act === 'add-expo') {
@@ -4151,6 +4240,31 @@
           if (root.flightModeData[k].trim[tidx].value === 0 && root.flightModeData[k].trim[tidx].mode === 0) {
             delete root.flightModeData[k].trim[tidx];
             if (!Object.keys(root.flightModeData[k].trim).length) delete root.flightModeData[k].trim;
+          }
+          markDirty(false);
+        }
+      } else if (ed === 'script') {
+        const k = el.dataset.key;
+        const field = el.dataset.field;
+        if (root.scriptsData && root.scriptsData[k]) {
+          root.scriptsData[k][field] = el.value.slice(0, 6);
+          markDirty(false);
+        }
+      } else if (ed === 'script-input') {
+        const k = el.dataset.key;
+        const iidx = el.dataset.iidx;
+        if (root.scriptsData && root.scriptsData[k]) {
+          const raw = parseInt(el.value, 10);
+          const v = Number.isNaN(raw) ? 0 : Math.max(-32768, Math.min(32767, raw));
+          el.value = String(v);
+          if (v === 0) {
+            if (root.scriptsData[k].inputs) {
+              delete root.scriptsData[k].inputs[iidx];
+              if (!Object.keys(root.scriptsData[k].inputs).length) delete root.scriptsData[k].inputs;
+            }
+          } else {
+            if (!root.scriptsData[k].inputs) root.scriptsData[k].inputs = {};
+            root.scriptsData[k].inputs[iidx] = { u: { value: v } };
           }
           markDirty(false);
         }
