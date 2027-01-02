@@ -3843,7 +3843,7 @@
                       <td>${etxBuildSelect(`data-ed="ls" data-key="${k}" data-field="andsw"`, swGroups, ls.andsw || 'NONE')}</td>
                       <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="delay" data-type="int" value="${esc(ls.delay ?? 0)}"></td>
                       <td><input class="ed-input ed-num" type="number" min="0" max="255" data-ed="ls" data-key="${k}" data-field="duration" data-type="int" value="${esc(ls.duration ?? 0)}"></td>
-                      <td style="text-align:center"><input type="checkbox" data-ed="ls" data-key="${k}" data-field="lsPersist" title="Permanent (Zustand speichern)" ${ls.lsPersist ? 'checked' : ''}></td>
+                      <td style="text-align:center">${fn === 'FUNC_STICKY' ? `<input type="checkbox" data-ed="ls" data-key="${k}" data-field="lsPersist" title="Permanent (Sticky-Zustand speichern)" ${ls.lsPersist ? 'checked' : ''}>` : '<span class="muted">---</span>'}</td>
                       <td><button type="button" class="ed-btn ed-btn-danger" data-ed-act="del-ls" data-key="${k}" title="L\u00f6schen">\u00d7</button></td>
                     </tr>`;
                   }).join('')}
@@ -4376,6 +4376,7 @@
         if (root.logicalSw && root.logicalSw[k]) {
           const fn = el.value;
           root.logicalSw[k].func = fn;
+          if (fn !== 'FUNC_STICKY') root.logicalSw[k].lsPersist = 0;
           if (ETX_LS_BOOL_SET.has(fn)) root.logicalSw[k].def = 'NONE,NONE';
           else if (fn === 'FUNC_EDGE') root.logicalSw[k].def = 'NONE,0,-';
           else if (ETX_LS_SRC2_SET.has(fn)) root.logicalSw[k].def = 'Thr,Ail';
