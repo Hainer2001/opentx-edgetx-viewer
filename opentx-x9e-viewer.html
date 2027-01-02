@@ -3556,13 +3556,13 @@
     // --- FLIGHT MODES (flightModeData) ---
     if (show('fm')) {
       const fmSwGroups = swGroups.filter(g => g.label !== 'Flugphasen');
-      const fmTrimModeOpts = [{
+      const fmTrimModeOptsFor = fmIdx => [{
         label: '',
         items: [
-          ['0', 'Eigener'],
+          [String(fmIdx * 2), `Eigener (FM${fmIdx})`],
           ['31', 'Aus'],
-          ...Array.from({ length: 9 }, (_, i) => [String(i * 2), `=FM${i}`]).slice(1),
-          ...Array.from({ length: 9 }, (_, i) => [String(i * 2 + 1), `+FM${i}`])
+          ...Array.from({ length: 9 }, (_, i) => i === fmIdx ? null : [String(i * 2), `=FM${i}`]).filter(Boolean),
+          ...Array.from({ length: 9 }, (_, i) => i === fmIdx ? null : [String(i * 2 + 1), `+FM${i}`]).filter(Boolean)
         ]
       }];
       const trimCols = dstProf.trimNames.slice(0, dstProf.numTrims);
@@ -3594,7 +3594,7 @@
                       ${trimCols.map((_, ti) => {
                         const tr = trims[String(ti)] || { value: 0, mode: 0 };
                         return `<td style="white-space:nowrap">
-                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOpts, tr.mode ?? 0)}
+                          ${etxBuildSelect(`data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="mode" data-type="int"`, fmTrimModeOptsFor(idx), tr.mode ?? 0)}
                           <input class="ed-input" style="width:46px;text-align:right" type="number" data-ed="fm-trim" data-key="${k}" data-tidx="${ti}" data-field="value" data-type="int" value="${esc(tr.value ?? 0)}">
                         </td>`;
                       }).join('')}
