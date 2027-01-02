@@ -3932,6 +3932,7 @@
         if (tp === 'pct10') {
           const s = String(el.value ?? '').trim();
           if (/^-?GV[1-9]$/i.test(s)) return s.toUpperCase();
+          if (!/^[+-]?\d+([.,]\d+)?$/.test(s)) return null;
           const n = parseFloat(s.replace(',', '.'));
           return Number.isFinite(n) ? Math.round(n * 10) : null;
         }
@@ -4026,8 +4027,11 @@
         }
         let v = parseVal();
         if (v === null) {
-          v = 0;
-          el.value = field === 'min' ? '-100.0' : field === 'max' ? '100.0' : '0.0';
+          const prev = root.limitData[ch][field];
+          el.value = typeof prev === 'number'
+            ? (field === 'min' ? ((-1000 + prev) / 10).toFixed(1) : field === 'max' ? ((1000 + prev) / 10).toFixed(1) : (prev / 10).toFixed(1))
+            : String(prev ?? (field === 'min' ? '-100.0' : field === 'max' ? '100.0' : '0.0'));
+          return;
         } else if (field === 'min' && typeof v === 'number') {
           v = v + 1000;
         } else if (field === 'max' && typeof v === 'number') {
