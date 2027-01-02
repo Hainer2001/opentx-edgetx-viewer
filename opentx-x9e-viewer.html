@@ -3621,20 +3621,21 @@
           <div class="card-body no-pad">
             <table>
               <thead><tr>
-                <th>Kanal</th><th>Name</th><th>Subtrim (offset)</th><th>Min (0.1%)</th><th>Max (0.1%)</th>
+                <th>Kanal</th><th>Name</th><th>Subtrim (%)</th><th>Min (%)</th><th>Max (%)</th>
                 <th>Richtung</th><th>PPM-Mitte</th><th>Symm.</th><th>Kurve</th>
               </tr></thead>
               <tbody>
                 ${limChs.map(ch => {
                   const l = limitData[String(ch)] || { min: 0, max: 0, revert: 0, offset: 0, ppmCenter: 0, symetrical: 0, name: '', curve: 0 };
-                  const minDisp = typeof l.min === 'number' ? (-1000 + l.min) : (l.min ?? -1000);
-                  const maxDisp = typeof l.max === 'number' ? (1000 + l.max) : (l.max ?? 1000);
+                  const offDisp = typeof l.offset === 'number' ? (l.offset / 10).toFixed(1) : (l.offset ?? '0.0');
+                  const minDisp = typeof l.min === 'number' ? ((-1000 + l.min) / 10).toFixed(1) : (l.min ?? '-100.0');
+                  const maxDisp = typeof l.max === 'number' ? ((1000 + l.max) / 10).toFixed(1) : (l.max ?? '100.0');
                   return `<tr>
                     <td class="mono"><strong>CH${ch + 1}</strong></td>
                     <td><input class="ed-input ed-short" data-ed="limit" data-ch="${ch}" data-field="name" value="${esc(l.name || '')}" maxlength="6"></td>
-                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="offset" data-type="gvar" value="${esc(l.offset ?? 0)}"></td>
-                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="min" data-type="gvar" value="${esc(minDisp)}"></td>
-                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="max" data-type="gvar" value="${esc(maxDisp)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="offset" data-type="pct10" value="${esc(offDisp)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="min" data-type="pct10" value="${esc(minDisp)}"></td>
+                    <td><input class="ed-input ed-num" data-ed="limit" data-ch="${ch}" data-field="max" data-type="pct10" value="${esc(maxDisp)}"></td>
                     <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="revert" data-type="int"`, revOpts, l.revert ?? 0)}</td>
                     <td><input class="ed-input ed-num" type="number" data-ed="limit" data-ch="${ch}" data-field="ppmCenter" data-type="int" value="${esc(l.ppmCenter ?? 0)}"></td>
                     <td>${etxBuildSelect(`data-ed="limit" data-ch="${ch}" data-field="symetrical" data-type="int"`, yesNoOpts, l.symetrical ?? 0)}</td>
@@ -3928,6 +3929,12 @@
         const tp = el.dataset.type;
         if (tp === 'int') return parseInt(el.value, 10) || 0;
         if (tp === 'gvar') return parseNumOrGvar(el.value);
+        if (tp === 'pct10') {
+          const s = String(el.value ?? '').trim();
+          if (/^-?GV[1-9]$/i.test(s)) return s.toUpperCase();
+          const n = parseFloat(s.replace(',', '.'));
+          return Number.isFinite(n) ? Math.round(n * 10) : 0;
+        }
         return el.value;
       };
 
