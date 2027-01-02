@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  OpenTX 2.3 FrSky Taranis X9E Modell-Viewer
+  OpenTx_2_EdgeTX_VE — OpenTX 2.2/2.3 Modell-Viewer & EdgeTX-Editor
   Copyright (C) Hainer2001
   License: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 -->
@@ -8,7 +8,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OpenTX 2.3 Modell-Viewer &amp; EdgeTX-Editor v1.4 (FrSky X9E / RadioMaster TX16S)</title>
+<title>OpenTx_2_EdgeTX_VE v1.4 — OpenTX 2.2/2.3 Viewer &amp; EdgeTX-Editor</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -334,7 +334,7 @@
 
 <header class="topbar">
   <div class="topbar-left">
-    <h1 id="appTitle">OpenTX 2.3 — Modell-Viewer &amp; EdgeTX-Editor</h1>
+    <h1 id="appTitle">OpenTx_2_EdgeTX_VE</h1>
     <span id="appVersion" class="version-badge" title="Programmversion (wird pro Pull Request hochgezählt)">v1.4</span>
     <span id="fileBadge" class="file-badge" style="display:none"></span>
   </div>
@@ -5357,7 +5357,7 @@
     if (!state.parsed) return;
     downloadBlob(
       new Blob([JSON.stringify(state.parsed, null, 2)], { type: 'application/json' }),
-      (state.filename.replace(/\.[^.]+$/, '') || 'opentx-x9e') + '.json'
+      (state.filename.replace(/\.[^.]+$/, '') || 'OpenTx_2_EdgeTX_VE') + '.json'
     );
   });
 
