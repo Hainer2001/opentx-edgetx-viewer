@@ -817,13 +817,18 @@
       let mtype = b0 & 0x0F;
       const rfProto = (b0 >> 4) & 0x0F;
       if (mtype >= 3) mtype += 1; // ISRM_PXX2 inserted at 3 in 2.3
+      if (mtype >= 8) mtype += 4; // R9M_PXX2..R9M_LITE_PRO_PXX2 inserted at 8..11 in 2.3 (shifts SBUS 7->12)
       out[dm] = (mtype & 0x0F) | ((rfProto & 0x0F) << 4);
       out[dm + 1] = buf218[sm + 1]; // channelsStart
       out[dm + 2] = buf218[sm + 2]; // channelsCount
-      out[dm + 3] = buf218[sm + 3]; // failsafeMode/subType/invertedSerial
+      let b3 = buf218[sm + 3]; // failsafeMode:4, subType:3, invertedSerial:1
+      if (mtype === 2) { // MODULE_TYPE_XJT_PXX1: subType = rfProtocol (D16/D8/LR12)
+        b3 = (b3 & 0x8F) | ((rfProto & 0x07) << 4);
+      }
+      out[dm + 3] = b3;
       out[dm + 4] = buf218[sm + 68]; // union byte 0 (ppm delay/pol)
       out[dm + 5] = buf218[sm + 69]; // union byte 1 (ppm frameLength)
-      if ((buf218[sm + 3] & 0x0F) === 2) { // FAILSAFE_CUSTOM
+      if ((b3 & 0x0F) === 2) { // FAILSAFE_CUSTOM
         out.set(buf218.subarray(sm + 4, sm + 68), O219.failsafeChannels);
       }
     }
