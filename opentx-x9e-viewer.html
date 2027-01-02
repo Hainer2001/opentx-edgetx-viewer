@@ -3950,15 +3950,27 @@
           const k = btn.dataset.key;
           if (k !== '0' && root.flightModeData && root.flightModeData[k]) {
             const delIdx = Number(k);
+            const delTrims = root.flightModeData[k].trim || {};
             delete root.flightModeData[k];
             for (const ok of Object.keys(root.flightModeData)) {
               const ot = root.flightModeData[ok].trim;
               if (!ot) continue;
+              const okIdx = Number(ok);
               for (const ti of Object.keys(ot)) {
                 const m = ot[ti].mode;
                 if (m !== 31 && (m >> 1) === delIdx) {
-                  ot[ti].mode = 0;
-                  if (ot[ti].value === 0) delete ot[ti];
+                  const isPlus = (m & 1) === 1;
+                  const delT = delTrims[ti] || { value: 0, mode: 0 };
+                  if (delT.mode === delIdx * 2) {
+                    ot[ti].mode = okIdx * 2;
+                    ot[ti].value = Math.max(-500, Math.min(500, delT.value + (isPlus ? ot[ti].value : 0)));
+                  } else if (!isPlus) {
+                    ot[ti].mode = delT.mode;
+                    ot[ti].value = delT.value;
+                  } else {
+                    ot[ti].mode = 0;
+                  }
+                  if (ot[ti].mode === 0 && ot[ti].value === 0) delete ot[ti];
                 }
               }
               if (!Object.keys(ot).length) delete root.flightModeData[ok].trim;
