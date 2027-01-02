@@ -3514,8 +3514,8 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Inputs / expoData (${expoData.length})</h3>
-            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-expo">+ Input hinzuf\u00fcgen</button>
+            <h3>Inputs / expoData (${expoData.length}/64)</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-expo" ${expoData.length >= 64 ? 'disabled' : ''}>+ Input hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
             ${expoData.length ? `
@@ -3558,8 +3558,8 @@
       html += `
         <div class="card">
           <div class="card-header">
-            <h3>Mischer / mixData (${mixData.length})</h3>
-            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-mix">+ Mischer hinzuf\u00fcgen</button>
+            <h3>Mischer / mixData (${mixData.length}/64)</h3>
+            <button type="button" class="ed-btn ed-btn-primary" data-ed-act="add-mix" ${mixData.length >= 64 ? 'disabled' : ''}>+ Mischer hinzuf\u00fcgen</button>
           </div>
           <div class="card-body no-pad">
             ${mixData.length ? `
@@ -3822,6 +3822,7 @@
         const act = btn.dataset.edAct;
         if (act === 'add-expo') {
           if (!root.expoData) root.expoData = [];
+          if (root.expoData.length >= 64) return;
           const used = new Set(root.expoData.map(e => e.chn));
           let freeCh = 0;
           for (let i = 0; i < 32; i++) { if (!used.has(i)) { freeCh = i; break; } }
@@ -3846,6 +3847,7 @@
           }
         } else if (act === 'add-mix') {
           if (!root.mixData) root.mixData = [];
+          if (root.mixData.length >= 64) return;
           root.mixData.push({
             destCh: 0, srcRaw: 'I0', weight: 100, swtch: 'NONE',
             curve: { type: 0, value: 0 }, delayPrec: 0, delayUp: 0, delayDown: 0,
