@@ -817,7 +817,7 @@
       let mtype = b0 & 0x0F;
       const rfProto = (b0 >> 4) & 0x0F;
       if (mtype >= 3) mtype += 1; // ISRM_PXX2 inserted at 3 in 2.3
-      if (mtype >= 8) mtype += 4; // R9M_PXX2..R9M_LITE_PRO_PXX2 inserted at 8..11 in 2.3 (shifts SBUS 7->12)
+      if (mtype >= 8) mtype += 5; // R9M_PXX2..R9M_LITE_PRO_PXX2 + GHOST inserted at 8..12 in 2.3 (shifts SBUS 7->13)
       out[dm] = (mtype & 0x0F) | ((rfProto & 0x0F) << 4);
       out[dm + 1] = buf218[sm + 1]; // channelsStart
       out[dm + 2] = buf218[sm + 2]; // channelsCount
@@ -5101,6 +5101,16 @@
     if (isOtxSingleModel(buf)) {
       return { radio: null, models: [parseOtxSingleModel(buf, slot)], eefs: null };
     }
+    if (isEdgeTxYamlBuffer(buf, filename)) {
+      const text = new TextDecoder('utf-8').decode(buf);
+      const root = parseEdgeTxYaml(text);
+      if (!root || typeof root !== 'object' || (!root.header && !root.semver && !root.mixData && !root.expoData)) {
+        throw new Error('YAML-Datei enth\u00e4lt keine g\u00fcltigen EdgeTX-Modelldaten (header / semver fehlt).');
+      }
+      if (!root.semver) root.semver = ETX_SEMVER;
+      if (!root.header || typeof root.header !== 'object') root.header = { name: filename ? filename.replace(/\.ya?ml$/i, '') : `Modell ${slot}`, bitmap: '' };
+      return { radio: null, models: [edgeTxYamlToModelSummary(root, slot, filename)], eefs: null };
+    }
     if (buf.length === 9736) {
       return { radio: null, models: [parseModelData(buf, slot, 9736, 'tx16s')], eefs: null };
     }
@@ -5114,16 +5124,6 @@
     }
     if (buf.length >= 256 && buf[0] === 5 && buf[5] === 64) {
       return parseEeFs(buf);
-    }
-    if (isEdgeTxYamlBuffer(buf, filename)) {
-      const text = new TextDecoder('utf-8').decode(buf);
-      const root = parseEdgeTxYaml(text);
-      if (!root || typeof root !== 'object' || (!root.header && !root.semver && !root.mixData && !root.expoData)) {
-        throw new Error('YAML-Datei enth\u00e4lt keine g\u00fcltigen EdgeTX-Modelldaten (header / semver fehlt).');
-      }
-      if (!root.semver) root.semver = ETX_SEMVER;
-      if (!root.header || typeof root.header !== 'object') root.header = { name: filename ? filename.replace(/\.ya?ml$/i, '') : `Modell ${slot}`, bitmap: '' };
-      return { radio: null, models: [edgeTxYamlToModelSummary(root, slot, filename)], eefs: null };
     }
     throw new Error(`Unbekanntes Dateiformat (${buf.length} Bytes). Erwartet: FrSky X9E Backup (32 KB / otx5 v218-v219 / 6520-6614 B), TX16S Modell (otx8 / 9736 B) oder EdgeTX YAML (.yml / .yaml).`);
   }
