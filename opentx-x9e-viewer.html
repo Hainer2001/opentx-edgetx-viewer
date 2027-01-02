@@ -846,9 +846,12 @@
     out.set(buf218.subarray(O218.scriptsData, O218.scriptsData + extraLen), O219.scriptsData);
 
     // telemetrySensors[0..31]: 13 -> 14 bytes
-    const m0OldType = buf218[O218.moduleData] & 0x0F;
-    const m1OldType = buf218[O218.moduleData + 70] & 0x0F;
-    const hasPxx1 = m0OldType === 2 || m0OldType === 6 || m1OldType === 2 || m1OldType === 6;
+    const isSportPxx1 = m => {
+      const b0 = buf218[O218.moduleData + m * 70];
+      const mt = b0 & 0x0F, rfp = (b0 >> 4) & 0x0F;
+      return (mt === 2 && rfp !== 1) || mt === 6; // XJT D16/LR12 or R9M PXX1 (not D8)
+    };
+    const hasSportPxx1 = isSportPxx1(0) || isSportPxx1(1);
     for (let i = 0; i < 32; i++) {
       const si = O218.telemetrySensors + i * 13;
       const di = O219.telemetrySensors + i * 14;
@@ -858,7 +861,7 @@
       const b7 = buf218[si + 7]; // type:1, unit:5, prec:2
       const b8 = buf218[si + 8]; // autoOffset:1, filter:1, logs:1, persistent:1, onlyPositive:1, subId:3
       const stype = b7 & 1;
-      const inst = (stype === 0 && hasLabel && hasPxx1)
+      const inst = (stype === 0 && hasLabel && hasSportPxx1 && (rawInst & 0x1F) > 0)
         ? ((0xE0 + (rawInst & 0x1F) - 1) & 0xFF)
         : rawInst;
       let unit = (b7 >> 1) & 0x1F;
